@@ -69,6 +69,77 @@ class GitGuardTests(unittest.TestCase):
         self.assertEqual("tracked", inspect_git(self.repo / "fresh")["state"])
         self.assertEqual("review", inspect_git(self.repo, disposable=True)["state"])
 
+    def test_extra_metadata_in_unborn_bare_and_cloned_repositories(self):
+        empty, bare = self.home / "empty", self.home / "bare"
+        self.git("init", "-q", str(empty))
+        self.git("init", "-q", "--bare", str(bare))
+        for repo in (empty, bare, self.clone()):
+            gd = repo if repo == bare else repo / ".git"
+            self.assertEqual("disposable", inspect_git(repo, disposable=True)["state"])
+            for name in ("only-copy.txt", "hooks/post-commit", "hooks/notes.sample",
+                         "info/private", "objects/pack/backup", "objects/info/local"):
+                with self.subTest(repo=repo.name, name=name):
+                    extra = gd / name
+                    extra.parent.mkdir(parents=True, exist_ok=True)
+                    extra.write_text("unique")
+                    self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+                    self.assertEqual("unique", extra.read_text())
+                    extra.unlink()
+            self.git("config", "custom.local", "unique", repo=repo)
+            self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+
+    def test_clean_clone_with_default_templates_and_nested_branch(self):
+        self.git("symbolic-ref", "HEAD", "refs/heads/topic/name")
+        with patch.dict(os.environ):
+            del os.environ["GIT_TEMPLATE_DIR"]
+            repo = self.clone()
+        self.assertEqual("disposable", inspect_git(repo, disposable=True)["state"])
+        for name in ("logs/refs/heads/topic/private", "objects/ab/private", "description",
+                     "info/exclude", "hooks/pre-commit.sample"):
+            with self.subTest(name=name):
+                extra = repo / ".git" / name
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                original = extra.read_bytes() if extra.exists() else None
+                extra.write_text("unique")
+                self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+                if original is None:
+                    extra.unlink()
+                else:
+                    extra.write_bytes(original)
+
+    def test_tags_on_a_remote_tracking_commit_need_review(self):
+        repo = self.clone()
+        self.git("tag", "local-name", repo=repo)
+        self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+        self.git("tag", "-d", "local-name", repo=repo)
+        self.git("tag", "-a", "private", "-m", "only copy of annotation", repo=repo)
+        self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+        self.git("pack-refs", "--all", repo=repo)
+        self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+        self.git("update-ref", "refs/remotes/origin/tagged", "refs/tags/private", repo=repo)
+        self.git("tag", "-d", "private", repo=repo)
+        self.assertEqual("review", inspect_git(repo, disposable=True)["state"])
+
+    def test_local_settings_and_nonstandard_reflog_content_need_review(self):
+        empty = self.home / "empty"
+        self.git("init", "-q", str(empty))
+        self.git("remote", "add", "extra", str(self.repo), repo=empty)
+        self.assertEqual("review", inspect_git(empty, disposable=True)["state"])
+        clone = self.clone()
+        self.git("remote", "add", "extra", str(self.repo), repo=clone)
+        self.assertEqual("review", inspect_git(clone, disposable=True)["state"])
+        self.git("remote", "remove", "extra", repo=clone)
+        self.assertEqual("disposable", inspect_git(clone, disposable=True)["state"])
+        log = clone / ".git/logs/HEAD"
+        with log.open("ab") as stream:
+            stream.write(b"private note\n")
+        self.assertEqual("review", inspect_git(clone, disposable=True)["state"])
+
+    def test_local_branch_name_needs_tracking_evidence(self):
+        clone = self.clone()
+        self.git("branch", "local-name", repo=clone)
+        self.assertEqual("review", inspect_git(clone, disposable=True)["state"])
+
     def test_index_head_and_literal_pathspec(self):
         self.commit()
         self.git("rm", "--cached", "tracked")

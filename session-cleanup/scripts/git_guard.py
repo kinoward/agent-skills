@@ -3,6 +3,8 @@
 import hashlib
 import os
 from pathlib import Path
+import re
+import stat
 import subprocess
 import unicodedata
 
@@ -128,6 +130,70 @@ def _walk_error(error):
     raise error
 
 
+def _metadata(root, gd, meta, refs):
+    """Git status does not cover the administrative directory, even in a clone."""
+    directories = {"branches", "hooks", "info", "objects", "objects/info", "objects/pack",
+                   "refs", "refs/heads", "refs/tags"}
+    files = {"HEAD", "config"}
+    # Compare only with the Git installation, never a configured template directory.
+    libexec = Path(os.fsdecode(_git(root, "--exec-path").removesuffix(b"\n")))
+    templates = libexec.parent.parent / "share/git-core/templates"
+    if not meta["bare"]:
+        files.add("index")
+    width = len(meta["head"] or "")
+    if width:
+        files.update(("packed-refs", "logs/HEAD"))
+        for ref in refs:
+            name = Path(os.fsdecode(ref))
+            for path in (name, "logs" / name):
+                files.add(str(path))
+                directories.update(str(parent) for parent in path.parents)
+    for folder, dirs, names in os.walk(gd, onerror=_walk_error):
+        base = Path(folder)
+        for name in dirs:
+            path = base / name
+            rel = str(path.relative_to(gd))
+            fanout = width and re.fullmatch(r"objects/[0-9a-f]{2}", rel)
+            if path.is_symlink() or (rel not in directories and not fanout):
+                raise _Uncertain("extra Git metadata directory")
+        for name in names:
+            path = base / name
+            st = path.lstat()
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                raise _Uncertain("linked or special Git metadata")
+            rel = str(path.relative_to(gd))
+            if rel in files:
+                if rel.startswith("logs/"):
+                    # Git can ignore non-reflog text appended to an otherwise valid log.
+                    oid = rb"[0-9a-f]{%d} " % width
+                    record = re.compile(oid + oid + rb"[^\n]*<[^>]*> \d+ [+-]\d{4}(?:\t.*)?\n")
+                    with path.open("rb") as stream:
+                        if any(not record.fullmatch(line) for line in stream):
+                            raise _Uncertain("unexpected reflog content")
+                continue
+            if rel in ("description", "info/exclude") or (base == gd / "hooks" and name.endswith(".sample")):
+                sample = templates / rel
+                if (not sample.is_absolute() or not sample.is_file() or sample.is_symlink()
+                        or st.st_size != sample.stat().st_size or path.read_bytes() != sample.read_bytes()):
+                    raise _Uncertain("custom or unverifiable Git template")
+                continue
+            if width and re.fullmatch(r"objects/[0-9a-f]{2}/[0-9a-f]{%d}" % (width - 2), rel):
+                continue
+            if (width and re.fullmatch(r"objects/pack/pack-[0-9a-f]{%d}\.(pack|idx|rev)" % width, rel)
+                    and path.with_suffix(".pack").is_file() and path.with_suffix(".idx").is_file()):
+                continue
+            raise _Uncertain("extra Git metadata file")
+    # Inspect local key names only. Config values may include credentials.
+    keys = _git(root, "config", "--local", "--no-includes", "--name-only", "-z", "--list")
+    for key in keys.rstrip(b"\0").split(b"\0"):
+        if not width and key.startswith((b"remote.", b"branch.")):
+            raise _Uncertain("local branch or remote settings in empty repository")
+        if not re.fullmatch(rb"core\.(repositoryformatversion|filemode|bare|logallrefupdates|"
+                            rb"ignorecase|precomposeunicode|symlinks)|extensions\.objectformat|"
+                            rb"remote\..+\.(url|fetch)|branch\..+\.(remote|merge)", key):
+            raise _Uncertain("custom local Git configuration")
+
+
 def _independent(root, gd, meta):
     if _find(root.parent)[0] or gd != (root if meta["bare"] else root / ".git"):
         raise _Uncertain("nested repository or external Git metadata")
@@ -138,17 +204,16 @@ def _independent(root, gd, meta):
         raise _Uncertain("shared, incomplete or busy repository")
     if meta["bare"] and meta["head"]:
         raise _Uncertain("bare history cannot be verified as disposable")
-    if meta["bare"]:
-        # Bare repositories have no status listing for stray files.
-        allowed = {"HEAD", "config", "description", "hooks", "info", "info/exclude",
-                   "objects", "objects/pack", "objects/info", "refs", "refs/heads",
-                   "refs/tags", "branches"}
-        for folder, dirs, files in os.walk(gd, onerror=_walk_error):
-            for name in dirs + files:
-                path = (Path(folder) / name).relative_to(gd)
-                if str(path) not in allowed and not (str(path.parent) == "hooks"
-                                                      and name.endswith(".sample") and name in files):
-                    raise _Uncertain("extra bare repository content")
+    refs = []
+    for row in _git(root, "for-each-ref", "--format=%(objecttype) %(refname)").splitlines():
+        kind, ref = row.split(b" ", 1)
+        # Remote-tracking commits prove neither a tag name nor its annotation is backed up.
+        if kind == b"tag" or ref.startswith(b"refs/tags/"):
+            raise _Uncertain("local Git tags have no verified backup")
+        if kind != b"commit" or not ref.startswith((b"refs/heads/", b"refs/remotes/")):
+            raise _Uncertain("stash or special refs")
+        refs.append(ref)
+    _metadata(root, gd, meta, refs)
     if not meta["bare"]:
         info = _status(root)
         if any(info[k] for k in ("staged", "modified", "conflicts", "untracked", "ignored")):
@@ -157,19 +222,18 @@ def _independent(root, gd, meta):
         if any(row and (not row.startswith(b"H ") or row.startswith(b"H 160000 "))
                for row in entries):
             raise _Uncertain("submodule, hidden index entry or conflict")
-    refs = _git(root, "for-each-ref", "--format=%(refname)").splitlines()
     if not meta["head"]:
         if refs or _git(root, "count-objects").split()[0] != b"0" or any((gd / "objects/pack").iterdir()):
             raise _Uncertain("repository is not empty")
     else:
-        if any(not ref.startswith((b"refs/heads/", b"refs/remotes/", b"refs/tags/"))
-               for ref in refs):
-            raise _Uncertain("stash or special refs")
         # A local upstream is evidence only. Never contact a remote to prove recoverability.
         remotes = tuple(b"refs/remotes/" + name + b"/" for name in _git(root, "remote").splitlines())
         tracked = [r for r in refs if r.startswith(b"refs/remotes/")]
-        if not tracked or not all(ref.startswith(remotes) for ref in tracked):
+        if len(remotes) != 1 or not tracked or not all(ref.startswith(remotes) for ref in tracked):
             raise _Uncertain("no local remote-tracking evidence")
+        if any(remotes[0] + ref[len(b"refs/heads/"):] not in tracked
+               for ref in refs if ref.startswith(b"refs/heads/")):
+            raise _Uncertain("local branch name has no corresponding tracking reference")
         if _git(root, "rev-list", "--max-count=1", "HEAD", "--all", "--reflog",
                 "--not", "--remotes") or _git(root, "fsck", "--connectivity-only", "--unreachable"):
             raise _Uncertain("local-only history, reflog or objects")
