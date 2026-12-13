@@ -6,6 +6,23 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-13
+
+### 新增
+
+- `cfa7a2b` `feat(skills)`: 新增可独立安装的 `git-commit-workflow`。可只读拟写英文提交信息、规划原子化拆分，也可在当前分支逐组提交，仅按明确要求推送。
+- `4e54287` `feat(git)`: 规划提交前可分别查看已暂存、未暂存和未跟踪的文件，以及分支、工作树和子模块状态。
+- `2e5aee1` `feat(git)`: 校验提交信息和分支名，区分格式错误与风格建议。
+- `d2db5d1` `feat(git)`: 从暂存版本初筛潜在凭据，不回显匹配值，并标明需要人工复核的未扫描文件。
+
+### 变更
+
+- `d99c2ef` `test(git)`: 提供 22 个行为评估场景，涵盖只读请求、多人改动、任务中断、工作树和推送。
+
+### 弃用
+
+- `6486a25` `chore(skills)`: `git-commit-to-main` 已归档并停止更新，旧名称仍可安装。使用 `git-commit-workflow` 时，如需沿用原目标，请明确指定本地 `main`。
+
 ## [1.2.0] - 2026-11-27
 
 ### 新增
@@ -34,6 +51,7 @@
 
 - `mise-guide` skill：指导 agent 使用 mise 管理开发工具版本、环境变量和项目任务
 
+[1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kinoward/agent-skills/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kinoward/agent-skills/releases/tag/v1.0.0

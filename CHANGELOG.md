@@ -6,6 +6,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-13
+
+### Added
+
+- `cfa7a2b` `feat(skills)`: Install `git-commit-workflow` on its own to draft English messages, plan atomic commits and split related changes on the current branch. Push only when requested.
+- `4e54287` `feat(git)`: Inspect staged, unstaged and untracked files alongside branch, worktree and submodule state before planning a commit.
+- `2e5aee1` `feat(git)`: Validate commit messages and branch names, with separate feedback for formatting errors and style suggestions.
+- `d2db5d1` `feat(git)`: Screen staged file contents for potential credentials without printing matched values. Flag skipped files for review.
+
+### Changed
+
+- `d99c2ef` `test(git)`: Add 22 evaluation scenarios covering read-only requests, mixed ownership, interruptions, worktrees and pushes.
+
+### Deprecated
+
+- `6486a25` `chore(skills)`: Archive `git-commit-to-main` and retain its installable name for legacy calls. To keep the previous target with `git-commit-workflow`, specify local `main` explicitly.
+
 ## [1.2.0] - 2026-11-27
 
 ### Added
@@ -34,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - `mise-guide` skill: teaches agents how to use mise for dev tool versions, environment variables, and project tasks
 
+[1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kinoward/agent-skills/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kinoward/agent-skills/releases/tag/v1.0.0
