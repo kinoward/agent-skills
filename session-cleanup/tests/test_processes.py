@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import processes
+import cleanup
 
 
 class ProcessTest(unittest.TestCase):
@@ -74,6 +75,20 @@ class ProcessTest(unittest.TestCase):
             self.observe(server, "review")
             self.assertEqual(processes.stop_process(server.pid, row["token"])["status"], "review")
             self.assertIsNone(server.poll())
+
+    def test_exit_before_apply_and_port_reuse(self):
+        server = self.launch(sys.executable, "-IB", "-m", "http.server", "0", "--bind", "127.0.0.1")
+        port, = self.observe(server, "candidate")["tcp_ports"]
+        plan = cleanup.build(None, [], [server.pid], "preview finished", {})
+        server.terminate()
+        server.wait(timeout=5)
+        replacement = self.launch(sys.executable, "-IB", "-m", "http.server", str(port),
+                                  "--bind", "127.0.0.1")
+        self.assertEqual([port], self.observe(replacement, "candidate")["tcp_ports"])
+        receipt = cleanup.execute(plan, plan["id"])
+        self.assertEqual("skipped", receipt["results"][0]["status"])
+        self.assertTrue(receipt["issues"])
+        self.assertIsNone(replacement.poll())
 
     def test_protected_working_directory(self):
         protected = self.root / ".dsh"

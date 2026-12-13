@@ -8,6 +8,13 @@ from protection import Policy, Refused, canonical, folded, _linux_mounts
 
 
 class ProtectionTests(Sandbox):
+    def test_mount_between_scope_and_target(self):
+        p = self.make("mounted volume/old/output")
+        mount = p.parents[1]
+        with patch("protection._linux_mounts", return_value={folded(mount)}):
+            self.assertRaises(Refused, self.plan, p)
+        self.assertTrue(p.is_file())
+
     def test_mount_table_escaping(self):
         raw = b"11 1 0:1 /source /work/mounted\\040volume rw - tmpfs tmpfs rw\n"
         with patch("protection.sys.platform", "linux"), patch("builtins.open", return_value=io.BytesIO(raw)):
@@ -47,6 +54,8 @@ class ProtectionTests(Sandbox):
             self.assertEqual("protected", check(bad, policy)["status"], name)
         self.assertRaises(Refused, policy.guard, chat)
         self.assertRaises(Refused, Policy, scratch=chat.parent)
+        self.assertRaises(ValueError, self.plan, good, root=chat, action="remove", scratch=chat)
+        self.assertEqual("trashed", self.apply(self.plan(good, root=chat, scratch=chat))["results"][0]["status"])
         self.make(chat / ".git/HEAD")
         self.assertEqual("review", check(self.make(chat / "other"), policy)["status"])
 
@@ -70,6 +79,7 @@ class ProtectionTests(Sandbox):
         policy = Policy()
         for p in (self.home, self.home.parent, self.orca, canonical("/")):
             self.assertRaises(Refused, policy.guard, p)
+        self.assertRaises(ValueError, self.plan, self.make(self.base / "elsewhere"))
         self.assertRaises(Refused, canonical, self.root / "../work/a")
 
     def test_untrusted_links_and_aliases(self):

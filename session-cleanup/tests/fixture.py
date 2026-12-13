@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+import cleanup
 
 
 class Sandbox(unittest.TestCase):
@@ -31,6 +32,17 @@ class Sandbox(unittest.TestCase):
         }, clear=True)
         env.start()
         self.addCleanup(env.stop)
+        fake = patch.object(cleanup, "system_trash", self.recycle)
+        fake.start()
+        self.addCleanup(fake.stop)
+
+    def recycle(self, p):
+        target = self.bin / p.name
+        self.assertIn(self.base, p.resolve().parents)
+        self.assertFalse(target.exists())
+        p.rename(target)
+        return str(target)
+
     def make(self, name, text="sample"):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -39,3 +51,10 @@ class Sandbox(unittest.TestCase):
 
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def plan(self, *paths, action="trash", root=None, watch=(), whole=False, **rules):
+        return cleanup.build(root or self.root, [(action, p) for p in paths], [],
+                             "temporary fixture", rules, whole, watch)
+
+    def apply(self, plan, allow=False):
+        return cleanup.execute(plan, plan["id"], allow)
