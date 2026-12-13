@@ -39,7 +39,7 @@ npx skills ls -g
 
 ## 技能目录
 
-安装器会列出 **8 个维护中的技能**和 **1 个[归档兼容入口](#旧版迁移)**。点击技能名可以直接查看 Agent 读取的操作说明。
+安装器会列出 **8 个技能**。点击技能名可以直接查看 Agent 读取的操作说明。
 
 | 技能 | 适用场景 |
 |---|---|
@@ -68,9 +68,9 @@ npx skills ls -g
 
 ### 旧版迁移
 
-**`git-commit-to-main` 已归档，停止更新。** [旧名称](./git-commit-to-main/SKILL.md)仍可用于明确指定的本地工作流。[原始指令](./archive/git-commit-to-main/SKILL.md.archived)和[界面配置](./archive/git-commit-to-main/agents/openai.yaml.archived)仅供查阅，不参与技能发现。
+`git-commit-to-main` 已归档，当前源码不再提供旧名称的安装入口或别名。[原始指令](./archive/git-commit-to-main/SKILL.md.archived)和[界面配置](./archive/git-commit-to-main/agents/openai.yaml.archived)仅供查阅。
 
-已安装的旧副本不会自动迁移。先安装新技能，更新常用提示并检查其他调用方，再决定是否卸载旧版。要沿用旧目标，请明确指定本地 `main`。当前 `maintain-release-version` 的最后一步仍引用旧入口。若想将升版和提交分开，请明确要求只更新版本、不提交，核对后再调用 `git-commit-workflow`。`session-cleanup` 中的 `git-commit` 只是可选示例。
+已安装的旧副本不会自动移除。请改用 `git-commit-workflow` 并更新常用提示。新技能默认提交到当前分支，如需沿用原目标，请明确说“拆分提交到本地 main，不推送”。
 
 ### 设计参考
 

@@ -39,7 +39,7 @@ Expect a plan with the relevant files or hunks, dependencies and exclusions. Rev
 
 ## Skill catalog
 
-The installer lists **eight maintained skills** and **one [archived compatibility entry](#migration)**. Each link opens the instructions that the agent reads.
+The installer lists **eight skills**. Each link opens the instructions that the agent reads.
 
 | Skill | When to use it |
 |---|---|
@@ -68,9 +68,9 @@ The [staging guide](./git-commit-workflow/references/staging.md) explains what t
 
 ### Migration
 
-**`git-commit-to-main` is archived and no longer maintained.** The [old name](./git-commit-to-main/SKILL.md) still works for explicit local requests. Its [original instructions](./archive/git-commit-to-main/SKILL.md.archived) and [UI metadata](./archive/git-commit-to-main/agents/openai.yaml.archived) are preserved outside skill discovery.
+`git-commit-to-main` is archived. This checkout no longer provides an installable skill or alias under that name. Its [original instructions](./archive/git-commit-to-main/SKILL.md.archived) and [UI metadata](./archive/git-commit-to-main/agents/openai.yaml.archived) are retained for reference only.
 
-Existing installations do not migrate automatically. Install the new skill, update saved prompts and check any callers before removing the old one. To keep the old target, explicitly request local `main`. The current `maintain-release-version` still names the legacy entry for its final handoff. To update versions separately, ask it to skip committing, then use `git-commit-workflow` for the reviewed changes. The `git-commit` example in `session-cleanup` is optional.
+If you previously installed it, install `git-commit-workflow` and update any saved prompts. Existing copies are not removed automatically. To target local `main`, explicitly ask to “split and commit to local main without pushing.”
 
 ### Design references
 
