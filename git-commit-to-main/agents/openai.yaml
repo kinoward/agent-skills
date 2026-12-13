@@ -1,4 +1,4 @@
 interface:
-  display_name: "Git Commit to Main"
-  short_description: "Commit local changes into main."
-  default_prompt: "Use $git-commit-to-main to run applicable project maintenance, split, commit, and fast-forward local changes into main."
+  display_name: "Git Commit to Main (Archived)"
+  short_description: "旧版兼容入口，已停止更新，请改用 git-commit-workflow"
+  default_prompt: "使用 $git-commit-to-main 处理旧版本地流程，拆分提交并快进合入本地 main，不推送。"

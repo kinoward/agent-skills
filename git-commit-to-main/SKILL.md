@@ -1,101 +1,20 @@
 ---
 name: git-commit-to-main
-description: 'Local-only workflow that runs target project maintenance when applicable, then analyzes current git changes, splits them into logical commit groups, creates a Conventional Branch, generates Conventional Commit messages by orchestrating make-repo-contribution, conventional-branch, commit-message-storyteller, conventional-commit, and git-commit, fast-forwards the branch into main, and deletes the local branch. Use when the user asks to commit local changes, split commits, commit and merge to main, or quickly finish the local git workflow. Do not use for push, PR, GitHub issues, remote branches, or online GitHub workflows.'
+description: >-
+  Archived, unmaintained compatibility entry for explicit git-commit-to-main requests
+  and legacy callers. 已归档，停止更新。仅处理旧名称的显式调用，新的提交工作流请使用
+  git-commit-workflow。普通提交、拆分提交、只写提交信息不使用此入口。
 ---
 
-# Git Commit to Main
+# Git Commit to Main（已归档）
 
-## Overview
+此名称保留给旧安装命令和已有调用。告知用户本技能已停止更新，后续使用 `git-commit-workflow`，例如“拆分提交到本地 main，不推送”。新技能默认提交到当前分支，需明确写出 `main` 才会以它为目标。不要自动安装、升级或卸载技能。
 
-Use this skill to finish a local-only git workflow from dirty worktree to clean `main`. Before the commit workflow begins, it runs target project maintenance skills when the project has `llms.txt`, `TODO.md`, or local rules that require them. It then coordinates the five git workflow skills available to the agent; it does not replace their rules.
+## 兼容行为
 
-This skill must not push, create PRs, create issues, manage remote branches, or access GitHub online state. If the user asks for any remote or GitHub action, stop and route to the future remote workflow instead.
-
-When this skill references other git workflow skills, this local-only rule takes precedence over any pull, push, PR, issue, remote branch, or GitHub online guidance in those skills.
-
-When running bundled maintenance scripts, resolve user-level skills with `SKILL_ROOT="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"` unless the target project documents a different skill root.
-
-## Required Skill Order
-
-1. If the target project has `llms.txt` files or local rules requiring them, read and apply `maintain-llms-txt` to locate, update, and validate affected navigation files for the current working tree.
-2. If the target project has `TODO.md` or local rules requiring task-file maintenance, read and apply `maintain-todo-md` when the current diff, git history, conversation, or project evidence changes project memory.
-3. Read and apply `make-repo-contribution` for contribution safety and repository guidance.
-4. Use `conventional-branch` to choose and validate the temporary branch name.
-5. Use `commit-message-storyteller` to explain why each logical commit exists.
-6. Use `conventional-commit` to verify each commit message shape.
-7. Use `git-commit` to stage the intended files and execute each commit.
-
-## Workflow
-
-### 1. Pre-maintenance
-
-- Run `maintain-llms-txt` first against the current working tree when applicable.
-- Run `maintain-todo-md` second when applicable.
-- Treat any maintenance edits as ordinary working tree changes handled by this skill's later inspect, group, and commit steps.
-- If an applicable maintenance skill fails validation, stop and report the failure instead of beginning the commit workflow.
-
-### 2. Inspect
-
-- Run `git status -sb`.
-- Run `git diff --stat` and inspect the actual diff before staging.
-- Identify and report staged, unstaged, untracked, and deleted files separately.
-- If any changes are already staged at startup, list the staged content and the remaining unstaged/untracked/deleted content, then ask whether the staged changes belong in this workflow. Do not modify the index or commit until the user confirms the scope.
-- Refuse to proceed if secrets, real `.env` files, private keys, production connection strings, generated build output, dependency folders, or cache files would be committed.
-- If the worktree contains unrelated user changes that cannot be grouped safely, list the groups and ask for scope before staging.
-
-### 3. Group
-
-- Group changes by intent, not by directory alone.
-- Prefer separate commits for release/version updates, navigation docs, code behavior, tests, configuration, and generated artifacts.
-- Include pre-maintenance `llms.txt` and `TODO.md` edits in the logical group they support, unless they clearly warrant their own maintenance commit.
-- Keep one commit when all files serve one clear purpose.
-- Do not split a file with unrelated hunks unless interactive staging is safe and necessary; otherwise ask for direction.
-
-### 4. Branch
-
-- After the worktree scope is confirmed, switch to `main` and create a new temporary branch before committing.
-- If the current branch is not `main` and contains local commits that are not merged into `main`, stop and report those commits instead of mixing existing branch history into this workflow.
-- Generate the branch with Conventional Branch format: `<type>/<description>`.
-- Default to `chore/<description>` for repository maintenance and docs-only local workflows; use `feature/`, `bugfix/`, `hotfix/`, or `release/` only when the diff warrants it.
-- Never create `codex/` prefixed branches unless the user explicitly asks.
-
-### 5. Commit
-
-For each group:
-
-- Stage only the files in that group.
-- Generate a Conventional Commit message that explains the intent.
-- Keep the subject under 72 characters and in imperative mood.
-- Use a body when the reason is not obvious from the subject.
-- Commit with `git commit`; do not use `--no-verify` unless the user explicitly asks.
-- After each commit, confirm no unintended files are staged.
-
-### 6. Validate
-
-- Run the smallest relevant checks for the changed files before merging.
-- Always run `git diff --check` if there are still unstaged changes or before final merge when docs are involved.
-- If the change touches `llms.txt`, run the validation command documented by `maintain-llms-txt` from the user-level skill root.
-- If the change touches `TODO.md`, run the validation command documented by `maintain-todo-md` from the user-level skill root.
-- Do not run skill self-validation such as `quick_validate.py` or bundled skill tests merely because a skill was used during the workflow.
-- Run skill self-validation only when staged files include skill implementation, metadata, scripts, references, assets, or tests.
-- If checks fail, fix the problem before merging or stop with the failure details.
-
-### 7. Merge to Main
-
-- Switch to `main`.
-- Merge only with `git merge --ff-only <branch>`.
-- Never use `git merge --no-ff` in this skill.
-- If fast-forward fails, rebase the work branch onto `main` only when the resolution is straightforward and safe. If conflicts or risk remain, stop and report the reason.
-- After a successful fast-forward merge, delete the local temporary branch with `git branch -d <branch>`.
-
-## Final Report
-
-Report:
-
-- branch name created and deleted
-- commit hashes and messages
-- validation commands run and results
-- final branch and clean/dirty status
-- whether anything was intentionally not committed
-
-Do not report push, PR, or remote state because this skill is local-only.
+- 用户主动请求旧流程时，保留本地拆分提交并快进合入 `main` 的能力。其他技能提及旧名称不代表用户授权了提交或合并。若仅有提交授权，限当前分支；仅生成信息、评审或范围不明时不要写入。绝不推送、创建 PR 或改动远端。
+- 有新技能时，将原始范围、限制、明确的本地目标和已完成步骤交给它处理，避免重复提交。未安装新技能也可按下列步骤完成本地操作，无需额外下载。
+- 按项目约定核对提交范围和必要的验证。查看当前分支、工作树、两层 diff 和未跟踪文件；已有暂存项归属不明、操作中断、冲突、分离 HEAD 或混入无关历史时先说明并确认。不要自动修改项目文档、版本或其他人的改动。
+- 按逻辑组精确暂存并核对实际暂存差异，排除凭据和无关产物。为每组写英文 Conventional Commit，保留 Hooks，逐组核对提交和残留差异。主分支禁止直接提交时尊重项目规则。
+- 已在允许提交的目标分支时无需再合并。明确授权合入 `main` 时先确认整个增量均在范围内，检查 `git worktree list`。只在获准且干净的本地 `main` 工作树中，对已复核的源提交执行 `git merge --ff-only`。目标受占用、无法快进或要求 PR 时报告阻塞，不自动变基、删除分支或覆盖工作树。
+- 汇报实际提交、验证、最终分支、未完成项和剩余变更。
