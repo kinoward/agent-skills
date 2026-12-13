@@ -16,11 +16,29 @@ TOKEN = re.compile(rb"\b(?:gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{40
                    rb"AKIA[A-Z0-9]{16}|sk-(?:proj-)?[a-zA-Z0-9_-]{32,})\b")
 ASSIGNMENT = re.compile(
     rb"""(?ix)(?:\b|_)(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)
-    ["']?\s*[:=]\s* (?: "([^"]+)" | '([^']+)' | ([^\s"'(){};,]+)(?=\s*(?:$|[,;#}])) )"""
+    ["']?(?:\s*[:=](?![=>])\s*|=(?==\S))"""
+)
+# 只豁免完整的空值或引用，避免把含默认值的表达式当成单纯引用。
+# 紧邻值的 # 和 // 也可能是值的一部分。仅将空白后的标记当作注释。
+VALUE_END = rb"(?=\s*(?:$|[,;})\]])|\s+(?:[#]|//))"
+REFERENCE = re.compile(
+    rb"""(?x)(?:None|null|undefined|\$\{[A-Za-z_]\w*\}|process\.env\.[A-Za-z_]\w*
+    | (?:process\.env|os\.environ)\[\s*(["'])[A-Za-z_]\w*\1\s*\]
+    | (?:os\.getenv|os\.environ\.get)\(\s*(["'])[A-Za-z_]\w*\2\s*\)
+    )""" + VALUE_END
+)
+LITERAL = re.compile(
+    rb"""(?x)(?: "([^"]*)" | '([^']*)' | `([^`]*)` | ([^\s"'`(){};,]+) )""" + VALUE_END
+)
+LITERAL_DEFAULT = re.compile(
+    rb"""(?x)(?:process\.env(?:\.\w+|\[\s*["']\w+["']\s*\])\s*(?:\?\?|\|\|)
+    | (?:os\.getenv|os\.environ\.get)\(\s*["']\w+["']\s*(?:,|\)\s+or\b))
+    \s*["'`][^"'`\s]"""
 )
 PLACEHOLDER = re.compile(
-    rb"(?i)^(?:<.*>|\$\{.*\}|\$[a-z0-9_]+|x+|\*+|your[_-].*|"
-    rb"(?:example|sample|dummy|placeholder|replace[_-]?me|change[_-]?me)(?:[_-].*)?)$"
+    rb"(?i)(?:<[\w .-]+>|\$\{[a-z_]\w*\}|\$[a-z_]\w*|x+|\*+|"
+    rb"(?:your|example|sample|dummy|placeholder)(?:[_-](?:api[_-]?)?(?:key|token|password|secret))?"
+    rb"(?:[_-]here)?|replace[_-]?me|change[_-]?me)"
 )
 
 
@@ -40,22 +58,38 @@ def path_risks(path):
         yield "possible-artifact"
 
 
+def assignment_risk(line, start):
+    if start == len(line) or REFERENCE.match(line, start):
+        return None
+    if line[start - 1:start].isspace() and line.startswith(b"#", start):
+        return None
+    literal = LITERAL.match(line, start)
+    if literal:
+        value = literal[literal.lastindex].strip()
+        if not value or PLACEHOLDER.fullmatch(value):
+            return None
+        if literal[4] and re.fullmatch(rb"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+", value):
+            return "credential-expression"
+        return "possible-credential"
+    if LITERAL_DEFAULT.match(line, start) or line.startswith(b"${", start):
+        return "possible-credential"
+    return "credential-expression"
+
+
 def content_risks(data):
     # 只报告每类首次匹配。模板文件也要检查，不能仅凭名称放行。
     seen = set()
     for number, line in enumerate(data.splitlines(), 1):
         if PRIVATE_KEY.search(line):
-            reason = "private-key"
+            reasons = ("private-key",)
         elif TOKEN.search(line):
-            reason = "token-pattern"
-        elif any(not PLACEHOLDER.fullmatch(match[match.lastindex].strip())
-                 for match in ASSIGNMENT.finditer(line)):
-            reason = "possible-credential"
+            reasons = ("token-pattern",)
         else:
-            continue
-        if reason not in seen:
-            seen.add(reason)
-            yield reason, number
+            reasons = (assignment_risk(line, match.end()) for match in ASSIGNMENT.finditer(line))
+        for reason in reasons:
+            if reason and reason not in seen:
+                seen.add(reason)
+                yield reason, number
 
 
 def staged_contents(git, blobs):
@@ -133,7 +167,8 @@ def scan(repo):
         else:
             scanned += 1
             for reason, number in content_risks(chunk):
-                findings.append({"path": path, "severity": "block",
+                severity = "review" if reason == "credential-expression" else "block"
+                findings.append({"path": path, "severity": severity,
                                  "reason": reason, "line": number})
 
     status = "review" if findings else "ok"

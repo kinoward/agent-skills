@@ -68,6 +68,60 @@ class SensitiveFilesTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertNotIn("abc123", str(report))
 
+    def test_empty_values_and_direct_environment_references(self):
+        self.stage("config.js", b"const token = process.env.TOKEN;\n"
+                   b"const apiKey = process.env['KEY'];\nlet password = undefined;\n")
+        self.stage("config.py", b"token = None\npassword = os.environ['PASSWORD']\n"
+                   b"secret = os.getenv('SECRET')\napi_key = os.environ.get('KEY')\n")
+        self.stage("settings.json", b'{"token": null, "password": ""}')
+        self.stage(".env.example", b"TOKEN=\nSECRET=" + b"${SECRET}\nAPI_KEY=$KEY\n")
+        report = self.scan()
+        self.assertEqual(report["scanned"], 4)
+        self.assertEqual(report["findings"], [])
+
+    def test_adjacent_punctuation_is_part_of_the_value(self):
+        self.stage("config.py", b"token = None  # no token\n")
+        self.stage("config.js", b"const token = process.env.TOKEN // external\n")
+        self.assertEqual(self.scan()["status"], "ok")
+        for i, value in enumerate([b"#fixture", b"null#fixture", b"undefined//fixture", b"=fixture"]):
+            self.stage(f"var{i}.sh", b"export PASSWORD=" + value)
+        report = self.scan(1)
+        self.assertEqual({r["path"] for r in report["findings"] if r["severity"] == "block"},
+                         {f"var{i}.sh" for i in range(4)})
+        self.assertNotIn("fixture", str(report))
+
+    def test_quoted_literals_and_hardcoded_defaults_stay_blocked(self):
+        shell_default = b"${TOKEN" + b":-fixture-value}"
+        samples = [
+            b'"None"', b'"null"', b'"process.env.TOKEN"', b"'undefined'",
+            b'os.getenv("KEY", "fixture-value")', b'process.env.TOKEN ?? "fixture-value"',
+            b'process.env.TOKEN || "fixture-value"', b'"' + shell_default + b'"',
+            b'process.env["KEY"] ?? "fixture-value"', b'os.getenv("KEY") or "fixture-value"',
+            shell_default, b'"example-fixture-value"',
+        ]
+        for number, sample in enumerate(samples):
+            self.stage(f"{number}.txt", b"token = " + sample)
+        report = self.scan(1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual({r["path"] for r in report["findings"] if r["severity"] == "block"},
+                         {f"{n}.txt" for n in range(len(samples))})
+        self.assertNotIn("fixture-value", str(report))
+
+    def test_expressions_need_review_without_hiding_a_later_literal(self):
+        data = b"if token == other:\n    token = read_value()\n"
+        self.stage("config.py", data)
+        report = self.scan(1)
+        self.assertEqual(report["status"], "review")
+        self.assertEqual(report["findings"], [
+            {"path": "config.py", "line": 2, "reason": "credential-expression", "severity": "review"}
+        ])
+        self.stage("config.py", data + b"token = config.token; password" + b" = 'fixture-value'\n")
+        report = self.scan(1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn({"path": "config.py", "line": 3, "reason": "possible-credential",
+                       "severity": "block"}, report["findings"])
+        self.assertNotIn("fixture-value", str(report))
+
     def test_template_values_redaction_and_multiple_hits(self):
         self.stage(".env.example", b"API_KEY=your-key-here\nTOKEN=\nSECRET=$" + b"{SECRET}\n")
         self.assertEqual(self.scan()["findings"], [])
