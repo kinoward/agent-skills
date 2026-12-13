@@ -4,7 +4,7 @@
 
 **Eight skills for Git, releases, project documentation, development environments and session cleanup.**
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.0)
+[![Version](https://img.shields.io/badge/version-2.0.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.1)
 [![Active skills](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#skill-catalog)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
@@ -65,6 +65,8 @@ The workflow runs independently. It uses the current branch and worktree by defa
 | Push these commits to the remote | Check the destination and all outgoing commits, then verify the remote reference. |
 
 The [staging guide](./git-commit-workflow/references/staging.md) explains what the sensitive-content scan covers. The scanner checks staged blobs. It recognizes common direct environment lookups and null values, flags uncertain expressions for `review` and marks suspected hardcoded credentials as `blocked`. Both statuses return exit code 1. Check `status` and `findings` in the JSON report, inspect the diff and review skipped files such as binaries and files over 1 MiB.
+
+For an intentional alternate index, pass the approved absolute path to both `inspect_repo.py` and `sensitive_files.py` with `--index-file`. It must match `GIT_INDEX_FILE`. If inspection stops on repository redirection or active filters, check the execution environment first.
 
 ### Migration
 

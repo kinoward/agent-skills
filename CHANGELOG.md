@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-12-13
+
+### Security
+
+- `7fcd24b` `fix(git)`: Reject redirected repository contexts and unconfirmed alternate indexes in both Git helpers. Check for active clean and process filters before inspecting the worktree or its initialized submodules.
+- `33c820c` `fix(git)`: Detect multiline credential assignments, camel-case fields and common hardcoded fallbacks. Distinguish comparisons and dynamic identifiers in source code from literal configuration values.
+- `7a36dca` `fix(cleanup)`: Honor `--keep` across macOS path aliases, explicit relative paths and symlinked prefixes. Protect Git and Docker credentials, XDG trash and same-device mount aliases.
+- `5edef22` `fix(cleanup)`: Retain temporary repositories for review when local tags, custom hooks, extra Git metadata or unverified branch names may contain work that has no backup.
+
 ## [2.0.0] - 2026-12-13
 
 ### Removed
@@ -84,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - `mise-guide` skill: teaches agents how to use mise for dev tool versions, environment variables, and project tasks
 
+[2.0.1]: https://github.com/kinoward/agent-skills/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0

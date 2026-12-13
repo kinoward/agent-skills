@@ -6,6 +6,15 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.0.1] - 2026-12-13
+
+### 安全修复
+
+- `7fcd24b` `fix(git)`: 仓库检查和暂存扫描都会拒绝仓库重定向及未经确认的独立索引。查询工作树状态前，先检查当前仓库及已初始化子模块是否会调用外部 clean 或 process 过滤器。
+- `33c820c` `fix(git)`: 补充跨行凭据赋值、驼峰字段和常见硬编码默认值的检测，区分源码中的相等比较、动态变量及配置文件中的字面量。
+- `7a36dca` `fix(cleanup)`: 修复 macOS 路径别名、显式相对路径及软链接前缀导致的 `--keep` 漏保。补充 Git 和 Docker 凭据、XDG 回收目录及同设备挂载别名保护。
+- `5edef22` `fix(cleanup)`: 临时仓库含本地标签、自定义 Hook、额外 Git 元数据或无法确认已备份的分支名时，保留仓库并提示复核。
+
 ## [2.0.0] - 2026-12-13
 
 ### 移除
@@ -84,6 +93,7 @@
 
 - `mise-guide` skill：指导 agent 使用 mise 管理开发工具版本、环境变量和项目任务
 
+[2.0.1]: https://github.com/kinoward/agent-skills/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0

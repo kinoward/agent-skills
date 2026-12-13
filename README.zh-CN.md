@@ -4,7 +4,7 @@
 
 **8 个面向编程 Agent 的技能，涵盖 Git 提交、版本发布、项目文档、开发环境与会话收尾。**
 
-[![版本](https://img.shields.io/badge/version-2.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.0)
+[![版本](https://img.shields.io/badge/version-2.0.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.1)
 [![维护中的技能](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#技能目录)
 [![许可证 MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
@@ -65,6 +65,8 @@ npx skills ls -g
 | 将这些提交推送到远端 | 检查目标和全部待推送提交，推送后核对远端引用。 |
 
 [暂存指南](./git-commit-workflow/references/staging.md)说明了敏感信息初筛的范围。脚本读取暂存版本。常见的环境变量直接引用和明确空值可通过，不能确定的表达式标为 `review`，疑似硬编码凭据标为 `blocked`。两种状态均返回退出码 1，请查看 JSON 中的 `status` 和 `findings`。仍需复核实际差异和跳过的文件，包括二进制文件和超过 1 MiB 的文件。
+
+如果明确使用独立索引，请为 `inspect_repo.py` 和 `sensitive_files.py` 同时传入 `--index-file` 及已核准的绝对路径，并确保它与 `GIT_INDEX_FILE` 一致。遇到仓库重定向或活动过滤器时，先核对执行环境。
 
 ### 旧版迁移
 
