@@ -94,8 +94,12 @@ def inspect(repo):
     if "branch.ab" in headers:
         plus, minus = headers["branch.ab"].split()
         ahead, behind = int(plus), -int(minus)
+    # 让 Git 定位实际索引，兼顾关联工作树、子模块及 GIT_INDEX_FILE。
+    index = git(root, "rev-parse", "--path-format=absolute", "--git-path", "index").removesuffix(b"\n")
+    lock = Path(os.fsdecode(index + b".lock"))
     return {
         "root": str(root),
+        "index_locked": lock.is_symlink() or lock.exists(),
         "branch": None if branch == "(detached)" else branch,
         "head": None if head == "(initial)" else head,
         "upstream": headers.get("branch.upstream"), "ahead": ahead, "behind": behind,

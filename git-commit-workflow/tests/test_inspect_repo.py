@@ -98,6 +98,30 @@ class InspectTest(unittest.TestCase):
         self.assertIsNone(self.inspect(other)["branch"])
         self.assertEqual(self.inspect(other)["head"], state["head"])
 
+    def test_index_lock_is_local_to_the_worktree(self):
+        self.commit_file("start")
+        other = self.home / "linked tree"
+        self.git("worktree", "add", "--detach", str(other))
+        self.git("worktree", "lock", str(other))
+        self.assertFalse(self.inspect(other)["index_locked"])
+        git_dir = Path(self.git("rev-parse", "--absolute-git-dir", repo=other).stdout.decode().strip())
+        lock = git_dir / "index.lock"
+        lock.write_bytes(b"other process")
+        self.assertTrue(self.inspect(other)["index_locked"])
+        self.assertFalse(self.inspect()["index_locked"])
+        self.assertEqual(lock.read_bytes(), b"other process")
+
+    def test_alternate_index_lock_on_unborn_branch(self):
+        index = self.home / "alternate index"
+        self.env["GIT_INDEX_FILE"] = str(index)
+        lock = self.home / "alternate index.lock"
+        lock.touch()
+        state = self.inspect()
+        self.assertTrue(state["index_locked"])
+        self.assertIsNone(state["head"])
+        self.assertFalse(index.exists())
+        self.assertTrue(lock.exists())
+
     def test_conflict_and_operation(self):
         self.commit_file("start")
         self.git("switch", "-c", "side")
@@ -122,6 +146,24 @@ class InspectTest(unittest.TestCase):
         state = self.inspect()
         self.assertEqual(state["submodules"], [{"path": "lib one", "status": "S.M."}])
         self.assertNotIn("private.example.invalid", json.dumps(state))
+
+        sub = self.repo / "lib one"
+        self.git("add", "note", repo=sub)
+        (sub / "note").write_text("three")
+        git_dir = Path(self.git("rev-parse", "--absolute-git-dir", repo=sub).stdout.decode().strip())
+        index = git_dir / "index"
+        saved = index.read_bytes(), index.stat().st_mtime_ns
+        (git_dir / "index.lock").touch()
+        parent = self.inspect()
+        self.assertFalse(parent["index_locked"])
+        self.assertEqual(parent["staged"], [])
+        self.assertIn("lib one", parent["modified"])
+        state = self.inspect(sub)
+        self.assertTrue(state["index_locked"])
+        self.assertEqual(state["staged"], ["note"])
+        self.assertEqual(state["modified"], ["note"])
+        self.assertEqual(saved, (index.read_bytes(), index.stat().st_mtime_ns))
+        self.assertTrue((git_dir / "index.lock").exists())
 
 
 if __name__ == "__main__":
