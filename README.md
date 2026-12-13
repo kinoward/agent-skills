@@ -50,7 +50,7 @@ The installer lists **eight skills**. Each link opens the instructions that the 
 | [maintain-llms-txt](./maintain-llms-txt/SKILL.md) | Locate, update and validate directory-level [llms.txt](https://llmstxt.org) indexes, links and coverage. |
 | [maintain-todo-md](./maintain-todo-md/SKILL.md) | Maintain a Markdown task list with Next, Backlog, Blocked and Done sections or the project's own layout. |
 | [mise-guide](./mise-guide/SKILL.md) | Manage tool versions, environment variables and tasks with [mise](https://mise.jdx.dev). Specify project or global scope for installs. |
-| [session-cleanup](./session-cleanup/SKILL.md) | Finish session work, commit session-owned changes locally and move temporary files to the Trash. For inspection only, explicitly ask for a plan without changes. |
+| [session-cleanup](./session-cleanup/SKILL.md) | Inspect session leftovers, clean confirmed temporary resources across related tasks, and assess whether the session can safely close. |
 
 ## Git commit workflow
 
@@ -80,12 +80,27 @@ Five [GitHub Awesome Copilot](https://github.com/github/awesome-copilot) skills 
 
 [commit-message-storyteller](https://github.com/github/awesome-copilot/tree/main/skills/commit-message-storyteller), [conventional-branch](https://github.com/github/awesome-copilot/tree/main/skills/conventional-branch), [conventional-commit](https://github.com/github/awesome-copilot/tree/main/skills/conventional-commit), [git-commit](https://github.com/github/awesome-copilot/tree/main/skills/git-commit), [make-repo-contribution](https://github.com/github/awesome-copilot/tree/main/skills/make-repo-contribution).
 
+## Session cleanup
+
+Install the local version with `npx skills add ./session-cleanup -g` from the repository root. The skill works independently in Git and non-Git directories.
+
+| Request | Behavior |
+|---|---|
+| Can I safely close this session? What can be removed? | Inspect only. Report risks and estimated sizes without stopping processes or changing files. |
+| `$session-cleanup` or `/session-cleanup` | Review related tasks and workspaces, stop verified throwaway processes, clean disposable artifacts and check the results. |
+| Clean only files from this task | Exclude unrelated and historical resources. Keep shared inputs, active environments and deliverables. |
+| Update documentation, commit and push, then clean up | Delegate in order to `reconcile-project-docs` and `git-commit-workflow` where available. Clean up last, including new leftovers. |
+
+**Migration from v1.3.1.** Keep the skill name. Ordinary cleanup no longer edits project files, checks documentation consistency, or commits changes. Only explicit requests invoke the two optional skills. Missing capabilities are reported without substituting another skill. A saved change can remain uncommitted when closing safely.
+
+Replace old `sweep.py trash` calls with the [reviewed plan workflow](./session-cleanup/references/cleanup.md). Inspect exact targets, review the JSON from `plan`, pass it unchanged to `apply --execute <plan-id>`, then check the receipt with `verify`. Permanent removal requires explicit authorization for fully reproducible resources and a separate `--allow-permanent` flag. Creative drafts go to the system trash when appropriate. A failed move never falls back to deletion. Moving files alone does not free disk space.
+
 ## Requirements and limits
 
 - **Git workflow.** Use Git with `git worktree list --porcelain -z` support and Python 3.9+ with its standard library. Shell examples use Bash. The Git layer checks commits and references. Run project tests separately when needed.
 - **Bundled scripts.** Some instructions expect `python`, others use `python3`. Ensure the command used resolves to Python 3. Several maintenance skills look under `$HOME/.agents/skills`. For a different location, set `AGENTS_SKILLS_DIR` to the parent directory containing the individual skill folders.
 - **Session history.** The collector searches `sessions/` and `archived_sessions/` under `CODEX_HOME` (default `~/.codex`) or accepts an exported file or directory via `--source`. Compressed `.jsonl.zst` archives are skipped.
-- **Session cleanup.** Check the proposed paths before moving anything. Keep chat history, attachments and credentials out of the selection, especially under Orca's `chat-scratch`, where the helper bypasses normal exclusions. It uses `trash`, then `gio trash` if available, or moves files to `~/.agents-session-trash/<timestamp>/`. Moving files does not immediately free disk space.
+- **Session cleanup.** Python 3.9+ on macOS or Linux. Use local Git for repositories, `lsof` for open-file checks and system `trash` (macOS) or `gio trash` (Linux) for recovery. [Protection rules](./session-cleanup/references/protection.md) cover session records, uploads and credentials, including in Orca scratch space. Only a verified session subdirectory can be selected there. Keep uncertain items and resources used by other tasks.
 
 ## Verification
 
@@ -93,9 +108,12 @@ Run the tests from the repository root. They use temporary Git repositories and 
 
 ```bash
 python3 -B -m unittest discover -s git-commit-workflow/tests
+python3 -I -B -m unittest discover -s session-cleanup/tests
 ```
 
 The [24 agent scenarios](./git-commit-workflow/evals/evals.json) cover read-only planning across branches, existing staged work, pushes and interrupted commits. The unit tests do not run these prompts.
+
+The [24 cleanup scenarios](./session-cleanup/evals/evals.json) are also separate from the tests. Use isolated workspaces, synthetic records, a simulated trash backend, test-owned processes and local Git remotes only.
 
 ## License
 
