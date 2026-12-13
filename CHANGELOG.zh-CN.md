@@ -6,6 +6,27 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.0.0] - 2026-12-13
+
+### 移除
+
+- `927caf2` `chore(skills)!`: **破坏性变更。** 移除 `git-commit-to-main` 安装入口。请安装 `git-commit-workflow` 并替换旧名称。如需提交到 `main`，请明确指定目标分支。已安装的旧副本不受影响。
+
+### 变更
+
+- `5364567` `feat(cleanup)!`: **破坏性变更。** 询问能否关闭会话时只读检查。常规 `session-cleanup` 不再补做开发任务、检查或修改文档，也不提交代码。明确要求文档维护或 Git 操作时，可分别交由 `reconcile-project-docs` 和 `git-commit-workflow` 处理。
+- `8206ca4` `docs(cleanup)`: 中英文 README 补充脚本迁移、清理范围及永久删除授权说明。文件操作需要 `lsof`。回收使用 macOS 系统废纸篓或 Linux 的 `gio trash`，不再使用私有回收目录。
+- `e5ba442` `test(cleanup)`: 新增 24 个隔离评估场景，涵盖只读询问、共享资源、协作技能缺失、计划失效和重复收尾。
+
+### 新增
+
+- `380862b` `feat(cleanup)`: 清理前检查 Git 索引、HEAD 和外层仓库，保护关联工作树，保留含独有历史或无法核实历史的临时克隆。
+- `9c6128d` `feat(cleanup)`: 空间统计纳入依赖、缓存及构建产物。Orca 临时区域只允许访问已核实的单个会话目录，聊天记录、上传资料、凭据及用户指定路径仍受保护。
+- `c55192a` `feat(cleanup)`: 停止临时服务前复核进程身份、子进程及 TCP 连接，停止后确认进程已退出、原端口已停止监听。
+- `8d2ba8e` `feat(cleanup)`: 执行前可核对具体目标，检查文件变化与占用情况，执行后按项报告失败。永久删除须单独授权并提供 `--allow-permanent`。
+
+**命令行迁移。** 扫描时用 `scan DIR --json` 明确指定目录。旧文本格式和 `--since` 筛选已移除。原 `sweep.py trash` 请改用[计划、执行与复查流程](./session-cleanup/references/cleanup.md)。核对计划后，将原始 JSON 传给 `apply --execute <id>`，再将执行回执传给 `verify`。
+
 ## [1.3.1] - 2026-12-13
 
 ### 修复
@@ -63,6 +84,7 @@
 
 - `mise-guide` skill：指导 agent 使用 mise 管理开发工具版本、环境变量和项目任务
 
+[2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0

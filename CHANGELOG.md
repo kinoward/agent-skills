@@ -6,6 +6,27 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-13
+
+### Removed
+
+- `927caf2` `chore(skills)!`: **Breaking.** The `git-commit-to-main` installation entry is gone. Install `git-commit-workflow`, update calls to the old name and specify `main` when needed. Existing local copies are untouched.
+
+### Changed
+
+- `5364567` `feat(cleanup)!`: **Breaking.** Asking whether a session can close is read-only. Routine `session-cleanup` no longer finishes outstanding development, checks or edits documentation, or commits changes. Explicit requests can delegate documentation and Git work to `reconcile-project-docs` and `git-commit-workflow`.
+- `8206ca4` `docs(cleanup)`: Both READMEs explain how to migrate scripts, choose the cleanup scope and authorize permanent removal. File operations require `lsof`. Recovery uses system Trash on macOS or `gio trash` on Linux, with no private fallback directory.
+- `e5ba442` `test(cleanup)`: Add 24 isolated scenarios covering read-only questions, shared resources, missing collaborators, stale plans and repeated cleanup.
+
+### Added
+
+- `380862b` `feat(cleanup)`: Check the index, HEAD and enclosing repositories before removing files. Protect linked worktrees and keep temporary clones with unique or uncertain history.
+- `9c6128d` `feat(cleanup)`: Include dependencies, caches and build artifacts in space estimates. Limit Orca scratch access to one verified session and keep exclusions for chat records, uploads, credentials and user-selected paths active.
+- `c55192a` `feat(cleanup)`: Recheck process identity, child processes and TCP connections before stopping a temporary service. Verify that the process exited and its ports are no longer listening.
+- `8d2ba8e` `feat(cleanup)`: Review exact targets before execution. Detect changed files, check for open handles and report partial failures. Permanent removal requires separate authorization and `--allow-permanent`.
+
+**CLI migration.** Use `scan DIR --json` with an explicit directory. The old text format and `--since` filter are gone. Replace `sweep.py trash` with [plan, apply and verify](./session-cleanup/references/cleanup.md). Review the plan before passing its original JSON to `apply --execute <id>`, then pass the receipt to `verify`.
+
 ## [1.3.1] - 2026-12-13
 
 ### Fixed
@@ -63,6 +84,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - `mise-guide` skill: teaches agents how to use mise for dev tool versions, environment variables, and project tasks
 
+[2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0

@@ -4,7 +4,7 @@
 
 **Eight skills for Git, releases, project documentation, development environments and session cleanup.**
 
-[![Version](https://img.shields.io/badge/version-1.3.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.1)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.0)
 [![Active skills](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#skill-catalog)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 

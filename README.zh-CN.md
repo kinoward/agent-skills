@@ -4,7 +4,7 @@
 
 **8 个面向编程 Agent 的技能，涵盖 Git 提交、版本发布、项目文档、开发环境与会话收尾。**
 
-[![版本](https://img.shields.io/badge/version-1.3.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.1)
+[![版本](https://img.shields.io/badge/version-2.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.0)
 [![维护中的技能](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#技能目录)
 [![许可证 MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
