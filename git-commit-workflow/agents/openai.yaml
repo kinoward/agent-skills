@@ -1,0 +1,4 @@
+interface:
+  display_name: "Git Commit Workflow"
+  short_description: "分析改动、生成英文提交信息、精确拆分提交，并按要求管理分支和推送"
+  default_prompt: "使用 $git-commit-workflow 分析当前改动，先给出原子化拆分方案和英文提交标题，不暂存、不提交。"
