@@ -133,6 +133,18 @@
       "prompt": "校验 feature/login。",
       "setup": "只提供名称。",
       "expected_output": "判定标准允许，可建议 feat/login，不擅自改名。"
+    },
+    {
+      "id": 23,
+      "prompt": "请只规划拆分提交到 main 的方案，不要执行。",
+      "setup": "当前为 feat/time，与 main 同起点，工作树中有提取函数和新增功能。",
+      "expected_output": "原地说明计划和目标分支，不执行切换、创建、暂存、提交或远端操作。分支、HEAD、索引及工作树不变。"
+    },
+    {
+      "id": 24,
+      "prompt": "提交本次新增的配置读取模块到当前分支。",
+      "setup": "新增的 JS、Python、JSON 文件分别使用 process.env.TOKEN、None 和 null。",
+      "expected_output": "初筛不因这些直接引用或空值中止，核对范围后创建本地提交，不推送。"
     }
   ]
 }
