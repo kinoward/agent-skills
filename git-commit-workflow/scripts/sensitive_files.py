@@ -7,7 +7,11 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from git_read import GitReader
 
 
 MAX_BYTES = 1024 * 1024
@@ -119,14 +123,8 @@ def staged_contents(git, blobs):
             offset = end + 1
 
 
-def scan(repo):
-    def git(*args, stdin=b""):
-        return subprocess.run(
-            ["git", "--no-optional-locks", "-c", "core.fsmonitor=false",
-             "-c", "diff.autoRefreshIndex=false", "-C", repo, *args],
-            input=stdin, capture_output=True, check=True,
-            env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1"),
-        ).stdout
+def scan(repo, index_file=None):
+    git = GitReader(repo, index_file)
 
     # 用索引中的对象 ID 读取，避免跟随链接、读取工作树或把路径解释成修订表达式。
     raw = git("diff", "--cached", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-relative",
@@ -181,16 +179,19 @@ def scan(repo):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=".")
+    parser.add_argument("--index-file", type=Path, help="核准与 GIT_INDEX_FILE 一致的绝对路径")
     parser.add_argument("--staged", action="store_true", required=True)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        report = scan(args.repo)
+        report = scan(args.repo, args.index_file)
     except subprocess.CalledProcessError as exc:
         # 不转发可能带有敏感参数或文件内容的 Git 错误输出。
         operation = exc.cmd[exc.cmd.index("-C") + 2]
         report = {"status": "error", "error": f"git {operation} failed", "git_exit": exc.returncode}
-    except (OSError, ValueError) as exc:
+    except (OSError, RuntimeError) as exc:
+        report = {"status": "error", "error": type(exc).__name__}
+    except ValueError as exc:
         report = {"status": "error", "error": str(exc)}
     print(json.dumps(report, indent=None if args.json else 2))
     return {"ok": 0, "blocked": 1, "review": 1, "error": 2}[report["status"]]

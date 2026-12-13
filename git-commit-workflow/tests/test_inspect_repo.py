@@ -31,9 +31,9 @@ class InspectTest(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=repo or self.repo, env=self.env,
                               capture_output=True, check=check)
 
-    def inspect(self, repo=None, check=True):
+    def inspect(self, repo=None, check=True, extra=()):
         result = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), "--repo", str(repo or self.repo), "--json"],
+            [sys.executable, "-B", str(SCRIPT), "--repo", str(repo or self.repo), "--json", *extra],
             cwd=self.home, env=self.env, capture_output=True, check=check,
         )
         return json.loads(result.stdout) if check else result
@@ -116,7 +116,9 @@ class InspectTest(unittest.TestCase):
         self.env["GIT_INDEX_FILE"] = str(index)
         lock = self.home / "alternate index.lock"
         lock.touch()
-        state = self.inspect()
+        self.assertEqual(self.inspect(check=False).returncode, 2)
+        state = self.inspect(extra=("--index-file", str(index)))
+        self.assertEqual(state["index"], str(index))
         self.assertTrue(state["index_locked"])
         self.assertIsNone(state["head"])
         self.assertFalse(index.exists())

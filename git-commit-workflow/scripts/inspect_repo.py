@@ -9,16 +9,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-
-def git(repo, *args):
-    # 避免状态查询刷新索引、启动 fsmonitor 或触发按需取回对象。
-    return subprocess.run(
-        ["git", "--no-optional-locks", "--no-pager", "-c", "core.fsmonitor=false",
-         "-c", "diff.autoRefreshIndex=false", "-C", str(repo), *args],
-        env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0",
-                 GIT_NO_REPLACE_OBJECTS="1"),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
-    ).stdout
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from git_read import GitReader, UnsafeContext
 
 
 def operation(git_dir):
@@ -34,8 +27,8 @@ def operation(git_dir):
     return None
 
 
-def worktrees(root):
-    raw = git(root, "worktree", "list", "--porcelain", "-z")
+def worktrees(git):
+    raw = git("worktree", "list", "--porcelain", "-z")
     result = []
     for record in raw.removesuffix(b"\0\0").split(b"\0\0"):
         fields = {}
@@ -52,16 +45,38 @@ def worktrees(root):
     return result
 
 
-def inspect(repo):
-    root = Path(os.fsdecode(git(repo, "rev-parse", "--show-toplevel").removesuffix(b"\n")))
-    git_dir = Path(os.fsdecode(git(root, "rev-parse", "--absolute-git-dir").removesuffix(b"\n")))
+def preflight_status(git, entries):
+    """Check active clean/process drivers before status visits the worktree."""
+    configured = git("config", "--null", "--name-only", "--get-regexp",
+                     r"^filter\..*\.(clean|process)$", optional=True)
+    drivers = {key[7:key.rfind(b".")] for key in configured.split(b"\0") if key}
+    if drivers and entries:
+        names = b"".join(e.partition(b"\t")[2] + b"\0" for e in entries.split(b"\0") if e)
+        attrs = git("check-attr", "-z", "--stdin", "filter", stdin=names)
+        values = attrs.removesuffix(b"\0").split(b"\0")
+        if len(values) != 3 * names.count(b"\0") or drivers.intersection(values[2::3]):
+            raise UnsafeContext("工作树可能运行外部 Git 过滤器，已停止状态检查。")
+
+    links = {os.fsdecode(e.partition(b"\t")[2]): None for e in entries.split(b"\0")
+             if e.startswith(b"160000 ")}
+    for rel in links:
+        path = git.root / rel
+        if path.resolve() != path or git.root not in path.parents:
+            raise UnsafeContext("无法核实子模块路径。")
+        if os.path.lexists(path / ".git"):
+            child = GitReader(path, submodule=True)
+            preflight_status(child, child("ls-files", "--stage", "-z"))
+    return links
+
+
+def inspect(repo, index_file=None):
+    git = GitReader(repo, index_file)
     state = {k: [] for k in ("staged", "modified", "untracked", "conflicts", "deleted", "renamed")}
-    entries = git(root, "ls-files", "--stage", "-z")
+    entries = git("ls-files", "--stage", "-z")
     # 只比较暂存条目。工作树内容变化不一定改变此摘要。
     state["index_sha256"] = hashlib.sha256(entries).hexdigest()
-    submodules = {os.fsdecode(item.split(b"\t", 1)[1]): None
-                  for item in entries.split(b"\0") if item.startswith(b"160000 ")}
-    output = git(root, "status", "--porcelain=v2", "--branch", "--ahead-behind",
+    submodules = preflight_status(git, entries)
+    output = git("status", "--porcelain=v2", "--branch", "--ahead-behind",
                  "--renames", "--untracked-files=all", "--ignore-submodules=none", "-z")
     headers = {}
     records = iter(output.removesuffix(b"\0").split(b"\0"))
@@ -94,16 +109,14 @@ def inspect(repo):
     if "branch.ab" in headers:
         plus, minus = headers["branch.ab"].split()
         ahead, behind = int(plus), -int(minus)
-    # 让 Git 定位实际索引，兼顾关联工作树、子模块及 GIT_INDEX_FILE。
-    index = git(root, "rev-parse", "--path-format=absolute", "--git-path", "index").removesuffix(b"\n")
-    lock = Path(os.fsdecode(index + b".lock"))
+    lock = Path(str(git.index) + ".lock")
     return {
-        "root": str(root),
+        "root": str(git.root), "git_dir": str(git.git_dir), "index": str(git.index),
         "index_locked": lock.is_symlink() or lock.exists(),
         "branch": None if branch == "(detached)" else branch,
         "head": None if head == "(initial)" else head,
         "upstream": headers.get("branch.upstream"), "ahead": ahead, "behind": behind,
-        "operation": operation(git_dir), **state, "worktrees": worktrees(root),
+        "operation": operation(git.git_dir), **state, "worktrees": worktrees(git),
         "submodules": [{"path": k, "status": v} for k, v in submodules.items()],
     }
 
@@ -111,10 +124,17 @@ def inspect(repo):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--index-file", type=Path, help="核准与 GIT_INDEX_FILE 一致的绝对路径")
     parser.add_argument("--json", action="store_true", help="输出紧凑 JSON")
     args = parser.parse_args()
     try:
-        report = inspect(args.repo)
+        report = inspect(args.repo, args.index_file)
+    except UnsafeContext as error:
+        print(error, file=sys.stderr)
+        return 2
+    except (OSError, RuntimeError) as error:
+        print(f"无法核实 Git 上下文（{type(error).__name__}）。", file=sys.stderr)
+        return 2
     except subprocess.CalledProcessError as error:
         # 仓库配置、过滤器或子进程的原始 stderr 可能带远端凭据。
         command = error.cmd[error.cmd.index("-C") + 2]
