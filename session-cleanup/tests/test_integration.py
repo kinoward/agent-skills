@@ -65,6 +65,14 @@ class CliTests(Sandbox):
         self.assertEqual(str(root), plan["rules"]["scratch"])
         self.assertTrue(p.exists())
 
+    def test_explicit_keep_excludes_both_actions_and_ancestor_trees(self):
+        path = self.make("previews/keep.html")
+        for action in ("--remove", "--trash"):
+            for item in (path, path.parent):
+                self.cli("plan", "--root", ".", action, item, "--whole-tree",
+                         "--keep", "./previews/keep.html", "--reason", "fixture", code=2)
+        self.assertEqual("sample", path.read_text())
+
     def test_malformed_requests_never_change_data(self):
         p = self.make("retained")
         self.cli("apply", "--execute", "bogus", data={"type": "plan"}, code=2)

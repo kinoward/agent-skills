@@ -7,7 +7,8 @@ from pathlib import Path
 
 import processes
 from inventory import directory, snapshot, stamp
-from protection import Policy, Refused, canonical, folded, identity, overlaps
+from protection import (Policy, Refused, canonical, contextual_keep, folded, identity,
+                        keep_pattern, overlaps)
 from verification import changed, fingerprint, present, report
 
 
@@ -17,7 +18,7 @@ def require(test, message):
 
 
 def policy_args(keep=(), protect=(), scratch=None):
-    return dict(keep=list(keep), protect=[str(canonical(x)) for x in protect],
+    return dict(keep=[keep_pattern(x) for x in keep], protect=[str(canonical(x)) for x in protect],
                 scratch=str(canonical(scratch)) if scratch else None)
 
 
@@ -181,6 +182,8 @@ def execute(plan, expected_id, allow_permanent=False):
     require(items and plan["reason"].strip(), "empty plan or missing evidence")
     require(allow_permanent or not any(i["action"] == "remove" for i in items),
             "permanent removal needs separate --allow-permanent authorization")
+    require(not any(contextual_keep(x) for x in plan["rules"]["keep"]),
+            "unbound keep rule; rebuild the plan from its original directory")
     policy = Policy(**plan["rules"])
     root = canonical(plan["root"]) if plan["root"] else None
     watches, repos, results = plan["watch"], {}, []

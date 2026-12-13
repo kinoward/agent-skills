@@ -1,13 +1,38 @@
-import os
 import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fixture import Sandbox
 from inventory import check, scan
 from protection import Policy, Refused, canonical, folded, _linux_mounts
+from verification import fingerprint
 
 
 class ProtectionTests(Sandbox):
+    def test_same_device_mount_at_or_above_scope(self):
+        p = self.make("old/output")
+        plan = self.plan(p)
+        for mount in (self.root, self.base):
+            with self.subTest(mount=mount), patch("protection._linux_mounts",
+                                                  return_value={"/", folded(mount)}):
+                self.assertEqual("protected", check(p, Policy())["status"])
+                self.assertRaises(Refused, scan, self.root, Policy())
+                self.assertRaises(Refused, self.plan, p)
+                self.assertEqual("protected", self.apply(plan)["results"][0]["status"])
+                self.assertTrue(p.exists())
+
+    def test_separate_work_volume_as_ancestor(self):
+        policy = Policy()
+        policy.mounts = {"/", folded(self.root)}
+        with patch.object(Path, "stat", autospec=True,
+                          side_effect=lambda p: SimpleNamespace(st_dev=int(p == self.root))):
+            policy.guard(self.root, target=False)
+
     def test_mount_between_scope_and_target(self):
         p = self.make("mounted volume/old/output")
         mount = p.parents[1]
@@ -27,6 +52,34 @@ class ProtectionTests(Sandbox):
                      "archived_sessions/old", "transcripts/x", "AGENTS.md", ".gIt/config"):
             with self.subTest(name=name):
                 self.assertEqual("protected", check(self.make(name), policy)["status"])
+
+    def test_credentials_and_recycle_bins(self):
+        custom = self.root / "custom"
+        with patch.dict(os.environ, XDG_CONFIG_HOME=str(custom / "config"),
+                        XDG_DATA_HOME=str(custom / "data"), DOCKER_CONFIG=str(custom / "docker"),
+                        GIT_CONFIG_GLOBAL=str(custom / "global"), GIT_CONFIG_SYSTEM=str(custom / "system")):
+            policy = Policy()
+            for name in (".git-credentials", ".gitconfig", ".docker/config.json", ".dockercfg",
+                         ".config/git/config", ".config/git/credentials", ".local/share/Trash/files/old",
+                         ".Trash-1000/files/old", custom / "config/git/config",
+                         custom / "config/git/credentials", custom / "data/Trash/files/old",
+                         custom / "docker/config.json", custom / "global", custom / "system"):
+                with self.subTest(name=name):
+                    p = self.make(self.home / name)
+                    self.assertEqual("protected", check(p, policy)["status"])
+                    self.assertRaises(Refused, self.plan, p, root=self.base)
+            self.assertEqual("candidate", check(self.make(custom / "data/other"), policy)["status"])
+
+    def test_newly_protected_config_alias_stops_apply(self):
+        docker = self.home / "custom-docker"
+        docker.mkdir()
+        with patch.dict(os.environ, DOCKER_CONFIG=str(docker)):
+            for config in (self.home / ".gitconfig", docker / "config.json"):
+                p = self.make("redirected-" + config.name)
+                plan = self.plan(p)
+                config.symlink_to(p)
+                self.assertEqual("protected", self.apply(plan)["results"][0]["status"])
+                self.assertTrue(p.exists())
 
     def test_harness_roots_and_sources(self):
         for folder in (".codex", ".claude", ".gemini", ".dsh", ".dsh-tui", ".agents",
@@ -81,6 +134,64 @@ class ProtectionTests(Sandbox):
             self.assertRaises(Refused, policy.guard, p)
         self.assertRaises(ValueError, self.plan, self.make(self.base / "elsewhere"))
         self.assertRaises(Refused, canonical, self.root / "../work/a")
+
+    def old_plan(self, path, rule):
+        plan = self.plan(path, root=path.parent)
+        plan["rules"]["keep"] = [rule]
+        del plan["id"]
+        plan["id"] = fingerprint(plan)
+        return plan
+
+    @unittest.skipUnless(sys.platform == "darwin", "uses Darwin's /tmp and /var aliases")
+    def test_keep_darwin_aliases_and_old_plans(self):
+        for prefix in ("/tmp", "/var/tmp"):
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory(dir=prefix) as work:
+                alias = Path(prefix) / Path(work).name / "keep.html"
+                p = alias.resolve()
+                p.touch()
+                for rule in (str(alias), str(alias.parent / "k*.[hH]tml"), str(alias.parent)):
+                    self.assertEqual("protected", check(p, Policy(keep=[rule]))["status"])
+                    self.assertRaises(Refused, self.plan, p, root=p.parent, keep=[rule])
+                    result = self.apply(self.old_plan(p, rule))
+                    self.assertEqual("protected", result["results"][0]["status"])
+                    self.assertTrue(p.exists())
+
+    def test_explicit_relative_keep_bound_to_original_directory(self):
+        p = self.make("a[1]/keep.html")
+        other = self.make("other/keep.html")
+        with patch.object(Path, "cwd", return_value=p.parent):
+            for rule in ("./keep.html", "./k*.html", "./k??p.[h]tml"):
+                policy = Policy(keep=[rule])
+                self.assertEqual("protected", check(p, policy)["status"])
+                self.assertEqual("candidate", check(other, policy)["status"])
+                self.assertRaises(Refused, self.plan, p, keep=[rule])
+            self.assertEqual(1, scan(p.parent, policy)["protected"])
+            plan = self.plan(other, keep=["./keep.html"])
+        with patch.object(Path, "cwd", return_value=other.parent), patch("cleanup.ensure_idle"):
+            self.assertEqual("protected", check(p, Policy(**plan["rules"]))["status"])
+            self.assertEqual("trashed", self.apply(plan)["results"][0]["status"])
+            self.assertRaisesRegex(ValueError, "rebuild", self.apply, self.old_plan(p, "./keep.html"))
+        self.assertTrue(p.exists())
+
+    def test_keep_aliases_are_resolved_before_matching(self):
+        target = self.make(self.home / "actual files/keep.html")
+        link = self.home / "alias"
+        link.symlink_to(target.parent, target_is_directory=True)
+        with patch.object(Path, "cwd", return_value=self.home):
+            for rule in ("./alias/keep.html", "~/alias/k*.html", str(link / target.name),
+                         "/" + str(target), str(target.parent / "keep.*")):
+                with self.subTest(rule=rule):
+                    self.assertEqual("protected", check(target, Policy(keep=[rule]))["status"])
+                    for action in ("remove", "trash"):
+                        self.assertRaises(Refused, self.plan, target, root=self.home,
+                                          action=action, keep=[rule])
+        self.assertTrue(target.is_file())
+
+    def test_keep_home_ancestor_and_path_suffix_globs(self):
+        p = self.make(self.home / "project/cache/one/file")
+        for rule in ("~/project/cache", "cache/o?e", "cache/*/file", "file"):
+            self.assertEqual("protected", check(p, Policy(keep=[rule]))["status"])
+        self.assertRaises(Refused, Policy, keep=["../unsafe"])
 
     def test_untrusted_links_and_aliases(self):
         path = self.make("sensitive/asset")

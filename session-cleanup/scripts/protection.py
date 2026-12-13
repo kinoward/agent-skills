@@ -1,5 +1,6 @@
 """Path policy shared by discovery, planning and execution. Never open record contents."""
 import fnmatch
+import glob
 import os
 import pwd
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 
 PARTS = frozenset("""
 .git .hg .svn .agents .claude .codex .gemini .antigravity .cursor .hermes .orca
-.dsh .dsh-tui .opencode .specstory .ssh .gnupg .aws .kube .config .trash .trashes
+.dsh .dsh-tui .opencode .specstory .ssh .gnupg .aws .kube .docker .config .trash .trashes
 .agents-session-trash sessions archived_sessions transcripts conversations
 agent-session-attachments agent-session-runtimes agent-session-domain attachments
 codex-accounts antigravity-accounts .secrets .keychains
@@ -19,13 +20,16 @@ GLOBS = (
     "*.jsonl", "*.jsonl.*", "*.ndjson", "*.ndjson.*", "*.db", "*.db-*",
     "*.sqlite*", "*.keychain*", ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx",
     "id_rsa*", "id_ed25519*", "credentials*", "auth.json", "secrets.*", ".netrc",
+    ".git-credentials", ".gitconfig", ".dockercfg", ".trash-[0-9]*",
     ".npmrc", ".pypirc", "agents.md", "claude.md", "gemini.md", ".claude.json*",
     "history.json", "session-index.json", "agent-session-*", "memory.md",
 )
 HOME_DATA = (
     ".agents", ".claude", ".codex", ".gemini", ".antigravity", ".cursor",
     ".hermes", ".orca", ".dsh", ".dsh-tui", ".opencode", ".config",
-    ".gnupg", ".ssh", ".aws", ".kube", ".Trash",
+    ".gnupg", ".ssh", ".aws", ".kube", ".Trash", ".docker", ".docker/config.json",
+    ".dockercfg", ".git-credentials", ".gitconfig", ".npmrc", ".netrc", ".pypirc",
+    ".config/git", ".config/git/config", ".config/git/credentials",
     ".local/share/opencode", ".local/state/opencode", ".local/share/Claude",
     "Library/Application Support/@deepseek-ai", "Library/Application Support/Claude",
     "Library/Application Support/Antigravity", "Library/Application Support/OpenCode",
@@ -35,6 +39,7 @@ ENV_ROOTS = (
     "CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "ANTIGRAVITY_HOME",
     "OPENCODE_CONFIG_DIR", "OPENCODE_HOME", "DSH_HOME", "DSH_TUI_HOME",
     "DEEPSEEK_HOME", "AGENTS_SKILLS_DIR", "ORCA_HOME",
+    "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM",
 )
 NOT_TARGETS = ("/", "/tmp", "/var", "/private", "/private/var", "/var/tmp",
                "/var/folders", "/Users", "/home", "/Volumes", "/mnt", "/media")
@@ -71,6 +76,29 @@ def canonical(value):
     return p
 
 
+def contextual_keep(rule):
+    return str(rule).partition("/")[0] in (".", "~")
+
+
+def keep_pattern(rule):
+    """Resolve only the literal prefix. Never expand a user glob into a list."""
+    pattern = str(rule)
+    path = Path(pattern)
+    if not pattern or ".." in path.parts:
+        raise Refused("empty keep rule or parent traversal")
+    if contextual_keep(pattern):
+        prefix, _, rest = pattern.partition("/")
+        base = Path.cwd() if prefix == "." else Path.home()
+        parts = Path(rest.lstrip("/")).parts
+    elif path.is_absolute():
+        base, parts = Path("/"), path.parts[1:]
+    else:
+        return str(path)  # Plain names and suffix globs are scope independent.
+    boundary = next((i for i, part in enumerate(parts) if glob.escape(part) != part), len(parts))
+    fixed = base.joinpath(*parts[:boundary]).resolve()
+    return str(Path(glob.escape(str(fixed))).joinpath(*parts[boundary:]))
+
+
 def overlaps(a, b):
     a, b = folded(a).rstrip("/") + "/", folded(b).rstrip("/") + "/"
     return a.startswith(b) or b.startswith(a)
@@ -95,7 +123,7 @@ def _linux_mounts():
 
 class Policy:
     def __init__(self, keep=(), protect=(), scratch=None):
-        self.keep = tuple(folded(x) for x in keep)
+        self.keep = tuple(folded(keep_pattern(x)) for x in keep)
         self.mounts = _linux_mounts()
         homes = {Path.home(), Path(pwd.getpwuid(os.getuid()).pw_dir)}
         orca = {home / "Library/Application Support/orca" for home in homes}
@@ -104,9 +132,15 @@ class Policy:
         self.orca = _roots(orca)
         data = [home / name for home in homes for name in HOME_DATA]
         data += [os.environ[k] for k in ENV_ROOTS if os.getenv(k)]
-        for key in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME"):
+        # Resolve credential files separately in case they symlink out of the directory.
+        for key, names in (
+            ("XDG_DATA_HOME", ("opencode", "Trash")),
+            ("XDG_STATE_HOME", ("opencode",)),
+            ("XDG_CONFIG_HOME", ("opencode", "git", "git/config", "git/credentials")),
+            ("DOCKER_CONFIG", (".", "config.json")),
+        ):
             if os.getenv(key):
-                data.append(Path(os.environ[key]) / "opencode")
+                data.extend(Path(os.environ[key]) / name for name in names)
         self.roots = _roots([*data, *protect, Path(__file__).resolve().parents[1]])
         self.system = _roots(SYSTEM)
         shared = [h / folder for h in homes for folder in
@@ -136,8 +170,13 @@ class Policy:
     def child(self, path, *, metadata=None, ancestor=False, interpreter_link=False):
         """Check a single new entry reached from an already checked parent."""
         full, name = folded(path), folded(path.name)
-        if full in self.roots or (not ancestor and (full in self.orca or full in self.mounts)):
+        if full in self.roots or (not ancestor and full in self.orca):
             raise Refused("protected data root")
+        # A same-device mount above the scope can alias a protected directory.
+        # Allow / and ordinary work volumes as ancestors, never nested mounts.
+        if full in self.mounts and (not ancestor or (
+                path != path.parent and path.stat().st_dev == path.parent.stat().st_dev)):
+            raise Refused("mount boundary")
         if full in self.system and not interpreter_link:
             raise Refused("system directory")
         if name == "chat-scratch" and not (ancestor and self.scratch and path == self.scratch.parent):
