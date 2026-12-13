@@ -4,7 +4,7 @@
 
 **Eight skills for Git, releases, project documentation, development environments and session cleanup.**
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.0)
+[![Version](https://img.shields.io/badge/version-1.3.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.1)
 [![Active skills](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#skill-catalog)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
@@ -64,7 +64,7 @@ The workflow runs independently. It uses the current branch and worktree by defa
 | Commit to local main without pushing | Check the target branch, linked worktrees and outgoing history before changing branches or fast-forwarding. |
 | Push these commits to the remote | Check the destination and all outgoing commits, then verify the remote reference. |
 
-The [staging guide](./git-commit-workflow/references/staging.md) explains what the sensitive-content scan covers. It checks staged blobs and may flag ordinary assignments. Review findings and skipped files, including binaries and files over 1 MiB. A clean scan cannot establish that every secret was detected.
+The [staging guide](./git-commit-workflow/references/staging.md) explains what the sensitive-content scan covers. The scanner checks staged blobs. It recognizes common direct environment lookups and null values, flags uncertain expressions for `review` and marks suspected hardcoded credentials as `blocked`. Both statuses return exit code 1. Check `status` and `findings` in the JSON report, inspect the diff and review skipped files such as binaries and files over 1 MiB.
 
 ### Migration
 
@@ -89,13 +89,13 @@ Five [GitHub Awesome Copilot](https://github.com/github/awesome-copilot) skills 
 
 ## Verification
 
-From a checkout, run the Git workflow tests in temporary repositories.
+Run the tests from the repository root. They use temporary Git repositories and local remotes. Bash is required to exercise the commands in the guides.
 
 ```bash
 python3 -B -m unittest discover -s git-commit-workflow/tests
 ```
 
-The [agent evaluation cases](./git-commit-workflow/evals/evals.json) describe scenarios for a separate behavioral review. The unit tests do not run those prompts.
+The [24 agent scenarios](./git-commit-workflow/evals/evals.json) cover read-only planning across branches, existing staged work, pushes and interrupted commits. The unit tests do not run these prompts.
 
 ## License
 

@@ -6,6 +6,18 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.1] - 2026-12-13
+
+### 修复
+
+- `2779dce` `fix(git)`: 修复直接读取环境变量、未加引号的空值被误判为凭据的问题。动态表达式提示复核，硬编码默认值仍会触发拦截。
+- `63fcc3d` `fix(git)`: 只读规划在切换分支前结束。写入前检查各工作树实际使用的索引锁。
+- `7391a93` `fix(git)`: 防止默认压缩合并设置干扰快进合并。推送前核实远端跟踪映射，避免同名分支遮蔽来源提交。
+
+### 变更
+
+- `976b784` `test(git)`: 新增跨分支只读规划和配置读取代码提交两个回归场景，行为评估集增至 24 例。
+
 ## [1.3.0] - 2026-12-13
 
 ### 新增
@@ -51,6 +63,7 @@
 
 - `mise-guide` skill：指导 agent 使用 mise 管理开发工具版本、环境变量和项目任务
 
+[1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kinoward/agent-skills/compare/v1.0.0...v1.1.0

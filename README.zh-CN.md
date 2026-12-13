@@ -4,7 +4,7 @@
 
 **8 个面向编程 Agent 的技能，涵盖 Git 提交、版本发布、项目文档、开发环境与会话收尾。**
 
-[![版本](https://img.shields.io/badge/version-1.3.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.0)
+[![版本](https://img.shields.io/badge/version-1.3.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v1.3.1)
 [![维护中的技能](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#技能目录)
 [![许可证 MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
@@ -64,7 +64,7 @@ npx skills ls -g
 | 提交到本地 main，不推送 | 先核对目标分支、关联工作树和将带入的历史，再决定能否切换或快进合并。 |
 | 将这些提交推送到远端 | 检查目标和全部待推送提交，推送后核对远端引用。 |
 
-[暂存指南](./git-commit-workflow/references/staging.md)说明了敏感信息初筛的范围。脚本读取暂存版本，普通变量赋值也可能被标记。请复核命中项和跳过的文件，包括二进制文件和超过 1 MiB 的文件。初筛未命中仍需检查实际差异。
+[暂存指南](./git-commit-workflow/references/staging.md)说明了敏感信息初筛的范围。脚本读取暂存版本。常见的环境变量直接引用和明确空值可通过，不能确定的表达式标为 `review`，疑似硬编码凭据标为 `blocked`。两种状态均返回退出码 1，请查看 JSON 中的 `status` 和 `findings`。仍需复核实际差异和跳过的文件，包括二进制文件和超过 1 MiB 的文件。
 
 ### 旧版迁移
 
@@ -89,13 +89,13 @@ npx skills ls -g
 
 ## 验证
 
-在源码仓库根目录运行以下命令。Git 工作流测试使用临时仓库。
+在源码仓库根目录运行以下命令。测试使用临时 Git 仓库和本地模拟远端，需 Bash 来验证指南中的命令。
 
 ```bash
 python3 -B -m unittest discover -s git-commit-workflow/tests
 ```
 
-[Agent 行为评估用例](./git-commit-workflow/evals/evals.json)用于单独评估真实交互，单元测试不会自动执行这些提示。
+另有 [24 个 Agent 行为评估场景](./git-commit-workflow/evals/evals.json)，涵盖跨分支只读规划、保留已有暂存、推送和中断恢复。单元测试不会自动执行这些提示。
 
 ## 许可证
 

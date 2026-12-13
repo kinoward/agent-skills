@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-13
+
+### Fixed
+
+- `2779dce` `fix(git)`: Stop blocking direct environment lookups and unquoted null values as credentials. Flag uncertain expressions for review and keep detecting hardcoded defaults.
+- `63fcc3d` `fix(git)`: Finish read-only plans before any branch switch. Check the active index lock for each worktree before writing.
+- `7391a93` `fix(git)`: Guard fast-forward merges against squash defaults. Check tracking mappings and disambiguate the source commit when pushing.
+
+### Changed
+
+- `976b784` `test(git)`: Add scenarios for planning against a different target branch and committing code that reads credentials from the environment. The evaluation set now contains 24 cases.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
@@ -51,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - `mise-guide` skill: teaches agents how to use mise for dev tool versions, environment variables, and project tasks
 
+[1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/kinoward/agent-skills/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kinoward/agent-skills/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kinoward/agent-skills/compare/v1.0.0...v1.1.0
