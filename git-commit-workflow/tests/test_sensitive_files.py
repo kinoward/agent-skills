@@ -90,6 +90,74 @@ class SensitiveFilesTests(unittest.TestCase):
                          {f"var{i}.sh" for i in range(4)})
         self.assertNotIn("fixture", str(report))
 
+    def test_multiline_values_and_camel_case_defaults_are_blocked(self):
+        samples = {
+            "config.json": b'{\r\n  "accessToken"' + b':\r\n    "fixture-value"\r\n}',
+            "split.json": b'{\n  "password"\n  : "fixture-value"\n}',
+            "config.js": b'\nconst clientSecret' + b' =\n  process.env.KEY ??\n  "fixture-value";',
+            "index.ts": b'\nconst refreshToken' + b' = process.env["KEY"]\n  || "fixture-value";',
+            "wrapped.js": b'\nconst token' + b' = (\n  process.env.TOKEN ||\n  "fixture-value"\n);',
+            "settings.py": b'\napi_key' + b' = os.getenv(\n    "KEY",\n    "fixture-value"\n)',
+        }
+        for name, content in samples.items():
+            self.stage(name, content)
+        report = self.scan(1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["findings"], [
+            {"path": name, "line": 2, "severity": "block", "reason": "possible-credential"}
+            for name in sorted(samples)
+        ])
+        self.assertNotIn("fixture-value", str(report))
+
+    def test_multiline_literals_with_padding_and_inline_comments(self):
+        examples = {
+            "config.yaml": b"DBPassword" + b":\n  abcdefg12345==\n",
+            "auth.go": b"APISecret" + b' := "fixture-value"\n',
+            "app.js": b"const clientSecret" + b' = process.env.KEY // fallback\n ?? "fixture-value";',
+        }
+        for path, value in examples.items():
+            self.stage(path, value)
+        report = self.scan(1)
+        self.assertEqual({r["path"] for r in report["findings"] if r["severity"] == "block"},
+                         set(examples))
+        self.assertNotIn("fixture-value", str(report))
+
+    def test_yaml_comment_continuation_and_empty_mapping_value(self):
+        self.stage("config.yaml", b"password: # intentionally empty\nname: ordinary\n")
+        self.stage("empty.yml", b"token:\n  # no value\n'next': normal\n")
+        self.assertEqual([], self.scan()["findings"])
+        self.stage("config.yaml", b'password: # notes\r\n  # continued\r\n  "fixture-value"\r\n')
+        report = self.scan(1)
+        self.assertEqual(report["findings"], [
+            {"path": "config.yaml", "line": 1, "severity": "block", "reason": "possible-credential"}
+        ])
+        self.assertNotIn("fixture-value", str(report))
+
+    def test_multiline_references_and_comparisons_are_clean(self):
+        self.stage("config.js", b"const accessToken =\n  process.env.TOKEN;\n"
+                   b"if (token===value || clientSecret==value) return;\n")
+        self.stage("config.py", b"if token==other:\n    pass\n")
+        self.stage("settings.json", b'{"clientSecret":\n  null, "accessToken":\n  ""}')
+        self.stage(".env.example", b"TOKEN=\nOTHER=ok\nPASSWORD=\n")
+        self.assertEqual(self.scan()["findings"], [])
+
+    def test_dynamic_values_need_review_but_configuration_and_quotes_are_literals(self):
+        self.stage("main.py", b"token" + b"=digest\n")
+        self.stage("main.js", b"const clientSecret" + b" =\n  readSecret();\n")
+        self.stage("config.ts", b"const token" + b" = process.env.TOKEN\n  ?? getToken();\n")
+        report = self.scan(1)
+        self.assertEqual(report["status"], "review")
+        self.assertEqual(report["findings"], [
+            {"path": name, "line": 1, "severity": "review", "reason": "credential-expression"}
+            for name in ("config.ts", "main.js", "main.py")
+        ])
+        self.stage("settings.ini", b"token" + b"=digest\n")
+        self.stage("quoted.py", b"clientSecret" + b"='digest'\n")
+        report = self.scan(1)
+        self.assertEqual({r["path"] for r in report["findings"] if r["severity"] == "block"},
+                         {"settings.ini", "quoted.py"})
+        self.assertNotIn("digest", str(report))
+
     def test_quoted_literals_and_hardcoded_defaults_stay_blocked(self):
         shell_default = b"${TOKEN" + b":-fixture-value}"
         samples = [
