@@ -19,8 +19,8 @@
 
 ## ✨ 亮点
 
-- 🔒 **本地优先，默认安全**——Git 和清理类工作流绝不推送代码或创建 pull request，`session-cleanup` 不会动会话记录，多数 skill 也会明确说明自己不会触碰什么。
-- 🧩 **协同工作**——项目使用 `llms.txt` 和 `TODO.md` 时，`git-commit-to-main` 会先运行对应的维护类 skill；`maintain-release-version` 完成发布版本后，则交给它来提交。
+- 🔒 **本地优先**。普通提交保留当前分支，明确要求时才推送。只拟稿或规划时不写入。
+- 🧩 **独立安装**。Git 技能自带提交规范、分支指南和校验脚本，不要求安装其他技能。
 - ✅ **由脚本校验**——内置的 Python 校验脚本会检查 `llms.txt`、`TODO.md` 和发布版本，agent 不必只靠猜测。
 - 🪶 **上下文开销小**——每个 skill 只加载当前任务所需的参考文件。
 
@@ -36,7 +36,7 @@
 
 | Skill | 功能 |
 |---|---|
-| [**git-commit-to-main**](./git-commit-to-main/) | 纯本地工作流：先执行适用的项目维护，再在 Conventional Branch 上把改动拆分为多个 Conventional Commits，最后 fast-forward 合并到 `main` 并删除该分支。绝不推送。 |
+| [**git-commit-workflow**](./git-commit-workflow/) | 分析差异、生成解释性英文提交信息、按逻辑意图拆分并提交，支持分支、Worktree、多仓库及明确授权的推送。 |
 | [**maintain-release-version**](./maintain-release-version/) | 在 `VERSION`、`CHANGELOG.md` 和 `package.json` 文件中统一维护同一个项目版本，并根据 Conventional Commits 逐个提交推算下一个 SemVer 版本号。 |
 
 ### 📚 文档与知识
@@ -54,23 +54,31 @@
 |---|---|
 | [**session-cleanup**](./session-cleanup/) | 为会话收尾：完成遗留事项，提交本会话产生的改动，把临时文件移入废纸篓，报告这些文件占用的空间，并告知是否可以安全关闭。绝不触碰会话记录。 |
 
-## 🔗 Skill 如何协同工作
+## Git 提交工作流
 
-```mermaid
-flowchart LR
-    REL["maintain-release-version"] -.->|提交发布版本（除非用户拒绝）| GCM["git-commit-to-main"]
-    GCM -.->|项目有 llms.txt 时| LLMS["maintain-llms-txt"]
-    GCM -.->|项目有 TODO.md 时| TODO["maintain-todo-md"]
-    GCM -->|提交流程| EXT["make-repo-contribution<br/>conventional-branch<br/>commit-message-storyteller<br/>conventional-commit<br/>git-commit"]
-    REC["reconcile-project-docs"] -.->|可选| LLMS
-    REC -.->|可选| TODO
-    SC["session-cleanup"] -.->|已安装时用于提交| GIT["git-commit"]
-```
+只需安装 [git-commit-workflow](./git-commit-workflow/SKILL.md)。默认在当前工作树的当前分支操作，不主动维护文档、版本或创建 PR。
 
-实线箭头表示固定步骤，虚线箭头仅在满足条件时才会执行。`distill-session-history` 独立运行，在你要求跨会话回顾时使用。
+| 请求 | 行为 |
+|---|---|
+| 帮我写提交信息 | 只给英文 Conventional Commit 文本 |
+| 给出拆分计划 | 说明逻辑分组、依赖和排除项，不暂存 |
+| 给登录修复起一个分支名 | 仅建议名称，例如 `fix/login-timeout` |
+| 拆分提交 | 精确暂存，按意图逐组提交并验证，保留无关修改 |
+| 拆分提交到 main 并推送 | 核实范围、目标工作树与待推送历史，再按授权处理 |
 
-> [!NOTE]
-> `git-commit-to-main` 还会用到 [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills) 中的这些 skill：`make-repo-contribution`、`conventional-branch`、`commit-message-storyteller`、`conventional-commit` 和 `git-commit`。要运行完整工作流，请一并安装它们。
+### 旧版迁移
+
+`git-commit-to-main` **已归档，停止更新**。[旧名称和目录](./git-commit-to-main/SKILL.md)保留为兼容入口，显式调用仍可处理本地 main 流程。原版[指令](./archive/git-commit-to-main/SKILL.md.archived)和[界面配置](./archive/git-commit-to-main/agents/openai.yaml.archived)仅供查阅，不参与技能发现。
+
+已安装的旧副本不会自动迁移。改用 `git-commit-workflow` 时，想沿用原目标请明确说“拆分提交到本地 main，不推送”。检查快捷指令和依赖旧名称的流程后再卸载旧版。现有 `maintain-release-version` 仍提及旧名称，`session-cleanup` 仍举例使用 `git-commit`。如需组合使用，先明确维护范围，再独立授权提交。
+
+### 设计参考
+
+采用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 和 [Conventional Branch 1.1.0](https://conventionalbranch.org/zh/)。英文标题和正文、优先使用 `feat/` 与 `fix/` 是本技能的写作和命名偏好。
+
+设计时参考了 [GitHub Awesome Copilot](https://github.com/github/awesome-copilot) 的以下五个技能，它们均非安装依赖。
+
+[commit-message-storyteller](https://github.com/github/awesome-copilot/tree/main/skills/commit-message-storyteller)、[conventional-branch](https://github.com/github/awesome-copilot/tree/main/skills/conventional-branch)、[conventional-commit](https://github.com/github/awesome-copilot/tree/main/skills/conventional-commit)、[git-commit](https://github.com/github/awesome-copilot/tree/main/skills/git-commit)、[make-repo-contribution](https://github.com/github/awesome-copilot/tree/main/skills/make-repo-contribution)。
 
 ## 🚀 安装
 
@@ -80,10 +88,12 @@ flowchart LR
 npx skills add https://github.com/kinoward/agent-skills -g
 ```
 
-或者只安装单个 skill：
+也可单独安装 Git 技能。使用本地源码时，在仓库根目录执行第二条命令即可。
 
 ```bash
-npx skills add https://github.com/kinoward/agent-skills --skill mise-guide -g
+npx skills add https://github.com/kinoward/agent-skills --skill git-commit-workflow -g
+# 或从当前检出的源码安装
+npx skills add ./git-commit-workflow -g
 ```
 
 > [!TIP]
@@ -93,8 +103,9 @@ npx skills add https://github.com/kinoward/agent-skills --skill mise-guide -g
 
 | 适用对象 | 要求 |
 |---|---|
-| Git 工作流 skill 和 `session-cleanup` | `git` |
-| 内置的校验脚本和工具脚本 | Python 3.7+（仅使用标准库，无需第三方包） |
+| `git-commit-workflow` | Git（支持 `git worktree list --porcelain -z`）及 Python 3.9+ 标准库，命令示例使用 Bash |
+| `session-cleanup` 和归档兼容入口 | Git |
+| 其他内置校验脚本和工具脚本 | Python 3.7+（仅使用标准库，无需第三方包） |
 | `mise-guide` | [`mise`](https://mise.jdx.dev)（skill 可代为安装） |
 | `session-cleanup` | 用于系统废纸篓（回收站）的 `trash` 或 `gio trash` 命令；否则文件会移动到 `~/.agents-session-trash/<timestamp>/` |
 | `distill-session-history` | `${CODEX_HOME:-~/.codex}/sessions` 和 `archived_sessions` 下的 Codex 会话 JSONL 文件，或通过 `--source` 传入的路径 |

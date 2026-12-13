@@ -19,8 +19,8 @@ Works with **Claude Code** · **Codex** · **Gemini CLI** · **Cursor** · and o
 
 ## ✨ Highlights
 
-- 🔒 **Local-first and safe by default** — the Git and cleanup workflows never push or open pull requests, `session-cleanup` leaves session records alone, and most skills spell out what they will not touch.
-- 🧩 **Built to work together** — `git-commit-to-main` runs the `llms.txt` and `TODO.md` maintenance skills when a project uses them, and `maintain-release-version` hands its finished release to it for committing.
+- 🔒 **Local by default.** Commit on the current branch and push only on request. Drafts and plans are read-only.
+- 🧩 **Standalone install.** The Git skill bundles its own commit and branch guides and checks.
 - ✅ **Checked by scripts** — bundled Python validators check `llms.txt`, `TODO.md`, and release versions, so the agent does not just guess.
 - 🪶 **Small context cost** — each skill loads only the reference files a task needs.
 
@@ -36,7 +36,7 @@ Works with **Claude Code** · **Codex** · **Gemini CLI** · **Cursor** · and o
 
 | Skill | What it does |
 |---|---|
-| [**git-commit-to-main**](./git-commit-to-main/) | Local-only workflow: runs applicable project maintenance, splits changes into Conventional Commits on a Conventional Branch, then fast-forwards into `main` and deletes the branch. Never pushes. |
+| [**git-commit-workflow**](./git-commit-workflow/) | Draft explanatory English commits, split changes by intent, stage precisely and verify results. Supports branches, linked worktrees, multiple repositories and explicitly requested pushes. |
 | [**maintain-release-version**](./maintain-release-version/) | Keeps one project version in `VERSION`, `CHANGELOG.md`, and `package.json` files. Works out the next SemVer bump from Conventional Commits, commit by commit. |
 
 ### 📚 Docs & Knowledge
@@ -54,23 +54,31 @@ Works with **Claude Code** · **Codex** · **Gemini CLI** · **Cursor** · and o
 |---|---|
 | [**session-cleanup**](./session-cleanup/) | Closes out a session: finishes loose ends, commits changes the session made, moves its throwaway files to the Trash, reports how much space they take, and says whether it is safe to close. Never touches session records. |
 
-## 🔗 How the Skills Fit Together
+## Git commit workflow
 
-```mermaid
-flowchart LR
-    REL["maintain-release-version"] -.->|commits the release, unless declined| GCM["git-commit-to-main"]
-    GCM -.->|when the project has llms.txt| LLMS["maintain-llms-txt"]
-    GCM -.->|when the project has TODO.md| TODO["maintain-todo-md"]
-    GCM -->|commit pipeline| EXT["make-repo-contribution<br/>conventional-branch<br/>commit-message-storyteller<br/>conventional-commit<br/>git-commit"]
-    REC["reconcile-project-docs"] -.->|optional| LLMS
-    REC -.->|optional| TODO
-    SC["session-cleanup"] -.->|commits via, if installed| GIT["git-commit"]
-```
+Install [git-commit-workflow](./git-commit-workflow/SKILL.md) on its own. It uses the current worktree and branch by default. It leaves documentation, version updates and pull requests to separate tasks.
 
-Solid arrows are fixed steps; dashed arrows run only when the condition applies. `distill-session-history` runs on its own, when you ask for a cross-session review.
+| Request | Outcome |
+|---|---|
+| Draft a commit message | English Conventional Commit text only |
+| Plan atomic commits | Groups, dependencies and exclusions without staging |
+| Suggest a branch for the login fix | A name such as `fix/login-timeout` without creating it |
+| Split and commit | Stage and verify each logical group, preserving unrelated changes |
+| Commit to main and push | Check target worktree, scope and outgoing history before proceeding |
 
-> [!NOTE]
-> `git-commit-to-main` also uses these skills from [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills): `make-repo-contribution`, `conventional-branch`, `commit-message-storyteller`, `conventional-commit`, and `git-commit`. Install them as well to run the full workflow.
+### Migration
+
+`git-commit-to-main` **is archived and no longer maintained**. Its [original name and directory](./git-commit-to-main/SKILL.md) remain available for explicit legacy calls targeting local main. The original [instructions](./archive/git-commit-to-main/SKILL.md.archived) and [UI metadata](./archive/git-commit-to-main/agents/openai.yaml.archived) are preserved outside skill discovery.
+
+Existing installations do not migrate automatically. To keep targeting main, ask `git-commit-workflow` to “split and commit to local main without pushing.” Check saved prompts and legacy callers before removing the old installation. The current `maintain-release-version` still references the old name, and `session-cleanup` mentions `git-commit` as an example. Scope maintenance and authorize commits separately.
+
+### Design references
+
+The workflow follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Conventional Branch 1.1.0](https://conventionalbranch.org/). English messages and the short `feat/` and `fix/` prefixes are workflow preferences.
+
+These five [GitHub Awesome Copilot](https://github.com/github/awesome-copilot) skills informed the design. None is required at runtime.
+
+[commit-message-storyteller](https://github.com/github/awesome-copilot/tree/main/skills/commit-message-storyteller), [conventional-branch](https://github.com/github/awesome-copilot/tree/main/skills/conventional-branch), [conventional-commit](https://github.com/github/awesome-copilot/tree/main/skills/conventional-commit), [git-commit](https://github.com/github/awesome-copilot/tree/main/skills/git-commit), [make-repo-contribution](https://github.com/github/awesome-copilot/tree/main/skills/make-repo-contribution).
 
 ## 🚀 Installation
 
@@ -80,10 +88,12 @@ Install skills from this repo with the [skills](https://github.com/vercel-labs/s
 npx skills add https://github.com/kinoward/agent-skills -g
 ```
 
-Or install a single skill:
+To install just the Git skill, use the published repository or the local checkout from its root.
 
 ```bash
-npx skills add https://github.com/kinoward/agent-skills --skill mise-guide -g
+npx skills add https://github.com/kinoward/agent-skills --skill git-commit-workflow -g
+# Alternatively, from a local checkout
+npx skills add ./git-commit-workflow -g
 ```
 
 > [!TIP]
@@ -93,8 +103,9 @@ npx skills add https://github.com/kinoward/agent-skills --skill mise-guide -g
 
 | Needed by | Requirement |
 |---|---|
-| Git workflow skills and `session-cleanup` | `git` |
-| Bundled validators and scripts | Python 3.7+ (standard library only, no third-party packages) |
+| `git-commit-workflow` | Git with `git worktree list --porcelain -z` and Python 3.9+ standard library. Shell examples use Bash. |
+| `session-cleanup` and the legacy entry | Git |
+| Other bundled validators and scripts | Python 3.7+ (standard library only) |
 | `mise-guide` | [`mise`](https://mise.jdx.dev) (the skill can install it) |
 | `session-cleanup` | A `trash` or `gio trash` command for the system Trash; otherwise files move to `~/.agents-session-trash/<timestamp>/` |
 | `distill-session-history` | Codex session JSONL files from `${CODEX_HOME:-~/.codex}/sessions` and `archived_sessions`, or a path passed with `--source` |
