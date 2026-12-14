@@ -1,0 +1,32 @@
+# Agent Skills
+
+> 维护仓库先读行动指南，再按问题选入口。每个技能的实际用法由包内 SKILL.md 和随包资料说明。
+
+维护者从仓库文档进入，使用者从首页选择技能。只核对单个模块时，沿对应链接追到实现与检查即可。
+
+## Key Files
+
+- [准备修改仓库](AGENTS.md) — 确认文档、技能、归档与安装的边界。
+- [安装和选用技能](README.zh-CN.md#技能目录) — 从用途和调用示例选入口。[英文首页](README.md#quick-start)提供相同的安装路径。
+- [完整开发工作流](README.zh-CN.md#完整开发工作流) — 文档复查、Git、可选发布和收尾的先后顺序。
+- [维护目录与分发](docs/README.md) — 包的组成、目录变动时需要同步的文件、版本证据和设计来源。
+- [迁移已有安装与旧命令](docs/migration.md) — 三个维护技能、旧 Git 入口以及会话清理命令的替代方案。
+
+## Boundaries
+
+- [文档整理与重构](reconcile-project-docs/SKILL.md) — 本次会话与项目事实。按需深入[地图](reconcile-project-docs/references/navigation.md)、[项目任务](reconcile-project-docs/references/tasks.md)或[版本判断](reconcile-project-docs/references/versioning.md)。
+- [Git 工作流](git-commit-workflow/SKILL.md) — 区分建议、暂存、提交和推送。检查异常先查[暂存与扫描](git-commit-workflow/references/staging.md)，远端动作查[推送边界](git-commit-workflow/references/remote-workflow.md)。
+- [会话收尾](session-cleanup/SKILL.md) — 询问能否关闭只做检查。操作前看[保护要求](session-cleanup/references/protection.md)及[计划和回执](session-cleanup/references/cleanup.md)。
+- [历史回顾](distill-session-history/SKILL.md) — 跨会话任务依次核对[来源与范围](distill-session-history/references/session-sources.md)、[提炼依据](distill-session-history/references/distillation-policy.md)和[文档归属](distill-session-history/references/document-routing.md)。
+- [mise 环境管理](mise-guide/SKILL.md) — 按问题选[工具版本](mise-guide/references/tools.md)、[环境变量](mise-guide/references/env.md)或[任务命令](mise-guide/references/tasks.md)。先确定项目或全局范围。
+
+## Validation
+
+- [导航和发布记录检查](docs/validation.md#仓库文档) — 检查入口、锚点、双语对应和版本来源。
+- [技能发现与测试](docs/validation.md#技能发现) — 从本地目录验证可安装列表，按改动选择单元测试和行为评测。
+
+## Related
+
+- [Claude 入口](CLAUDE.md) — 引入同一份仓库规则。
+- [Changelog](CHANGELOG.md) · [中文更新日志](CHANGELOG.zh-CN.md) — 按已发布版本查历史，当前工作区可能领先。
+- [许可](LICENSE) — 分发前核对原文。

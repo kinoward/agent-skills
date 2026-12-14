@@ -2,77 +2,96 @@
 
 # 🧰 Agent Skills
 
-**Eight skills for Git, releases, project documentation, development environments and session cleanup.**
+**Keep project docs current, split changes into commits and check what is safe to clean up.**
 
 [![Version](https://img.shields.io/badge/version-2.0.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.1)
-[![Active skills](https://img.shields.io/badge/active_skills-8-8A2BE2?style=flat-square)](#skill-catalog)
+[![Active skills](https://img.shields.io/badge/active_skills-5-8A2BE2?style=flat-square)](#skill-catalog)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
 **English** · [简体中文](./README.zh-CN.md) · [Changelog](./CHANGELOG.md)
 
 </div>
 
+[Choose a skill](#skill-catalog) · [Development workflow](#complete-development-workflow) · [Migration guide](./docs/migration.md) · [Maintainer guide](./docs/README.md)
+
 ## Quick start
 
-Use the [Skills CLI](https://github.com/vercel-labs/skills) with Node.js 22.20 or later. Pick the skills you need for a client that loads `SKILL.md` files, such as Claude Code or Codex.
+Use a client that loads `SKILL.md` files, such as Claude Code or Codex. The tested [Skills CLI](https://github.com/vercel-labs/skills) version (1.10.1) requires Node.js 22.20 or later.
 
-**List the available skills** without installing them.
+**From this checkout**, run the following at the repository root. The first command lists available skills. The second installs only the Git workflow for your user account.
 
-```bash
-npx skills add https://github.com/kinoward/agent-skills --list
-```
-
-**Install the Git workflow** at user level and check the installation.
-
-```bash
-npx skills add https://github.com/kinoward/agent-skills --skill git-commit-workflow -g
+```sh
+npx skills add . --list
+npx skills add ./git-commit-workflow -g
 npx skills ls -g
 ```
 
-Replace `git-commit-workflow` with another [skill name](#skill-catalog) to install it. Omit `-g` for a project installation. From the root of a local checkout, use `npx skills add ./git-commit-workflow -g`.
+**From GitHub**, first check the list for that source. The version badge links to a release. The catalog below describes this source tree and can differ from a release or the remote branch.
+
+```sh
+npx skills add https://github.com/kinoward/agent-skills --list
+npx skills add https://github.com/kinoward/agent-skills --skill git-commit-workflow -g
+```
+
+Choose either source. Substitute a skill listed by that source. For a project installation, omit `-g` and run from the target project, using the URL or an absolute path to the skill. Confirm the name in `npx skills ls` for that scope.
 
 **Try a read-only request** in a repository with changes.
 
-> Use git-commit-workflow to propose atomic commits and English titles. Leave the branch, index and working tree unchanged.
+> Use git-commit-workflow to propose atomic commits and English titles. Leave the branch, index and worktree unchanged.
 
-Expect a plan with the relevant files or hunks, dependencies and exclusions. Review it before asking the agent to commit.
+Expect a plan with files or hunks, dependencies and exclusions. No commit is created.
 
 ## Skill catalog
 
-The installer lists **eight skills**. Each link opens the instructions that the agent reads.
+Each of these five skills can be installed on its own. Follow its name for the actual agent instructions.
 
-| Skill | When to use it |
+| Skill | Example request |
 |---|---|
-| [git-commit-workflow](./git-commit-workflow/SKILL.md) | Review changes, draft English commit messages, name branches, split commits and push on request. |
-| [maintain-release-version](./maintain-release-version/SKILL.md) | Calculate version bumps commit by commit for a single-version project using `VERSION`, `CHANGELOG.md` and any applicable package manifests. |
-| [reconcile-project-docs](./reconcile-project-docs/SKILL.md) | Check documentation against the current session and repository, then correct drift within the requested scope. |
-| [distill-session-history](./distill-session-history/SKILL.md) | Find recurring issues and lessons in recent project sessions. The collector reads uncompressed Codex-format `.jsonl` files and redacts excerpts by default. |
-| [maintain-llms-txt](./maintain-llms-txt/SKILL.md) | Locate, update and validate directory-level [llms.txt](https://llmstxt.org) indexes, links and coverage. |
-| [maintain-todo-md](./maintain-todo-md/SKILL.md) | Maintain a Markdown task list with Next, Backlog, Blocked and Done sections or the project's own layout. |
-| [mise-guide](./mise-guide/SKILL.md) | Manage tool versions, environment variables and tasks with [mise](https://mise.jdx.dev). Specify project or global scope for installs. |
-| [session-cleanup](./session-cleanup/SKILL.md) | Inspect session leftovers, clean confirmed temporary resources across related tasks, and assess whether the session can safely close. |
+| [reconcile-project-docs](./reconcile-project-docs/SKILL.md) | Update the setup guide and navigation for this change. Leave unverified tasks open. |
+| [git-commit-workflow](./git-commit-workflow/SKILL.md) | Split my changes into local commits. Keep each fix with its tests. |
+| [session-cleanup](./session-cleanup/SKILL.md) | Can I close this session? List disposable files without removing anything. |
+| [distill-session-history](./distill-session-history/SKILL.md) | Review the last seven days of this project’s sessions and propose reusable lessons. |
+| [mise-guide](./mise-guide/SKILL.md) | Show how to pin a tool version for this project with [mise](https://mise.jdx.dev). |
+
+## Complete development workflow
+
+```mermaid
+flowchart TD
+    A[Develop and implement] --> B["reconcile-project-docs<br/>Maintain project knowledge"]
+    B --> C["llms.txt<br/>Navigation"]
+    B --> D["TODO<br/>Task status"]
+    B --> E["VERSION / CHANGELOG<br/>Release history"]
+    C --> F[Check documentation consistency]
+    D --> F
+    E --> F
+    F --> G["git-commit-workflow<br/>Review, split, commit and push"]
+    G --> H["Release on explicit request<br/>Tag / Release / Deploy"]
+    H --> I["session-cleanup<br/>Clean temporary resources and verify"]
+    G --> I
+    I --> J[Close the session]
+```
+
+Use only the requested steps. A documentation task can end after verification. If versioning needs committed history, commit the authorized implementation changes first, then prepare and verify the release metadata separately. The coordinating agent handles explicitly requested releases. Recheck changes from generators or hooks, clean up last and let the user decide when to close.
+
+## Project documentation and knowledge
+
+`$reconcile-project-docs` reconciles the current session with repository evidence. Ask explicitly to restructure the documentation using Harness Engineering. The skill then builds task routes from a root `llms.txt` and checks that a new agent can follow them. No framework installation is required.
+
+Ask for a single task such as updating TODO, backfilling a changelog or previewing a version. A review request is read-only. Routine maintenance does not bump versions, commit, publish or clean up.
+
+### Migrating three former skills
+
+The combined skill replaces `maintain-llms-txt`, `maintain-todo-md` and `maintain-release-version`. Check existing project commands **before removing installed copies**. See the [migration table and CLI examples (Chinese)](./docs/migration.md). The new skill supports [directory coverage](./reconcile-project-docs/references/navigation.md), [task layouts](./reconcile-project-docs/references/tasks.md) and [per-commit version increments](./reconcile-project-docs/references/versioning.md).
 
 ## Git commit workflow
 
-The workflow runs independently. It uses the current branch and worktree by default. A request to commit does not authorize a push, a merge into `main`, a release or a pull request.
+Draft an English commit message from staged changes, suggest a branch name, or request local commits. The default target is the current branch. Ask explicitly to merge into `main` or push. A push does not authorize a release or pull request.
 
-| Ask the agent to… | Expected result |
-|---|---|
-| Draft a message for the staged changes | Only the English commit message. Unstaged edits are excluded. |
-| Suggest a branch name for a login fix | A name such as `fix/login-timeout`. The branch is not created. |
-| Split and commit my changes | Group related code and tests, review each staged diff and verify each local commit. Pause if unrelated staged work cannot be separated safely. |
-| Commit to local main without pushing | Check the target branch, linked worktrees and outgoing history before changing branches or fast-forwarding. |
-| Push these commits to the remote | Check the destination and all outgoing commits, then verify the remote reference. |
-
-The [staging guide](./git-commit-workflow/references/staging.md) explains what the sensitive-content scan covers. The scanner checks staged blobs. It recognizes common direct environment lookups and null values, flags uncertain expressions for `review` and marks suspected hardcoded credentials as `blocked`. Both statuses return exit code 1. Check `status` and `findings` in the JSON report, inspect the diff and review skipped files such as binaries and files over 1 MiB.
-
-For an intentional alternate index, pass the approved absolute path to both `inspect_repo.py` and `sensitive_files.py` with `--index-file`. It must match `GIT_INDEX_FILE`. If inspection stops on repository redirection or active filters, check the execution environment first.
+The [staging guide](./git-commit-workflow/references/staging.md) explains the scan of staged blobs. Both `review` and `blocked` return exit code 1. Inspect the JSON findings. Resolve blockers before committing and review skipped content, including binaries and files over 1 MiB. For an authorized alternate index, pass `--index-file` with the same absolute path as `GIT_INDEX_FILE` to both Git helpers.
 
 ### Migration
 
-`git-commit-to-main` is archived. This checkout no longer provides an installable skill or alias under that name. Its [original instructions](./archive/git-commit-to-main/SKILL.md.archived) and [UI metadata](./archive/git-commit-to-main/agents/openai.yaml.archived) are retained for reference only.
-
-If you previously installed it, install `git-commit-workflow` and update any saved prompts. Existing copies are not removed automatically. To target local `main`, explicitly ask to “split and commit to local main without pushing.”
+`git-commit-to-main` was retired in v2.0.0. Install `git-commit-workflow` and update saved prompts. To keep the old target, ask to “split and commit to local main without pushing.” [Migration details](./docs/migration.md#从-git-commit-to-main-迁移)
 
 ### Design references
 
@@ -84,38 +103,20 @@ Five [GitHub Awesome Copilot](https://github.com/github/awesome-copilot) skills 
 
 ## Session cleanup
 
-Install the local version with `npx skills add ./session-cleanup -g` from the repository root. The skill works independently in Git and non-Git directories.
+“Can I safely close?” requests a read-only check. Invoking `$session-cleanup` or `/session-cleanup` requests ordinary cleanup of verified temporary resources. It preserves conversations and does not perform Git writes. A saved but uncommitted change alone need not prevent closing.
 
-| Request | Behavior |
-|---|---|
-| Can I safely close this session? What can be removed? | Inspect only. Report risks and estimated sizes without stopping processes or changing files. |
-| `$session-cleanup` or `/session-cleanup` | Review related tasks and workspaces, stop verified throwaway processes, clean disposable artifacts and check the results. |
-| Clean only files from this task | Exclude unrelated and historical resources. Keep shared inputs, active environments and deliverables. |
-| Update documentation, commit and push, then clean up | Delegate in order to `reconcile-project-docs` and `git-commit-workflow` where available. Clean up last, including new leftovers. |
-
-**Migration from v1.3.1.** Keep the skill name. Ordinary cleanup no longer edits project files, checks documentation consistency, or commits changes. Only explicit requests invoke the two optional skills. Missing capabilities are reported without substituting another skill. A saved change can remain uncommitted when closing safely.
-
-Replace old `sweep.py trash` calls with the [reviewed plan workflow](./session-cleanup/references/cleanup.md). Inspect exact targets, review the JSON from `plan`, pass it unchanged to `apply --execute <plan-id>`, then check the receipt with `verify`. Permanent removal requires explicit authorization for fully reproducible resources and a separate `--allow-permanent` flag. Creative drafts go to the system trash when appropriate. A failed move never falls back to deletion. Moving files alone does not free disk space.
+**Migration from v1.3.1.** Routine cleanup no longer edits the project, checks documentation status or commits. Only explicit requests delegate to the two optional skills. Missing steps are reported. Replace `sweep.py trash` with the [plan, apply and verify workflow](./session-cleanup/references/cleanup.md). Permanent removal requires explicit authorization, reproducible resources and `--allow-permanent`. Trash does not free space immediately.
 
 ## Requirements and limits
 
 - **Git workflow.** Use Git with `git worktree list --porcelain -z` support and Python 3.9+ with its standard library. Shell examples use Bash. The Git layer checks commits and references. Run project tests separately when needed.
-- **Bundled scripts.** Some instructions expect `python`, others use `python3`. Ensure the command used resolves to Python 3. Several maintenance skills look under `$HOME/.agents/skills`. For a different location, set `AGENTS_SKILLS_DIR` to the parent directory containing the individual skill folders.
+- **Documentation.** Use Python 3.9+ with its standard library. Repository and history checks require local Git.
 - **Session history.** The collector searches `sessions/` and `archived_sessions/` under `CODEX_HOME` (default `~/.codex`) or accepts an exported file or directory via `--source`. Compressed `.jsonl.zst` archives are skipped.
 - **Session cleanup.** Python 3.9+ on macOS or Linux. Use local Git for repositories, `lsof` for open-file checks and system `trash` (macOS) or `gio trash` (Linux) for recovery. [Protection rules](./session-cleanup/references/protection.md) cover session records, uploads and credentials, including in Orca scratch space. Only a verified session subdirectory can be selected there. Keep uncertain items and resources used by other tasks.
 
 ## Verification
 
-Run the tests from the repository root. They use temporary Git repositories and local remotes. Bash is required to exercise the commands in the guides.
-
-```bash
-python3 -B -m unittest discover -s git-commit-workflow/tests
-python3 -I -B -m unittest discover -s session-cleanup/tests
-```
-
-The [24 agent scenarios](./git-commit-workflow/evals/evals.json) cover read-only planning across branches, existing staged work, pushes and interrupted commits. The unit tests do not run these prompts.
-
-The [24 cleanup scenarios](./session-cleanup/evals/evals.json) are also separate from the tests. Use isolated workspaces, synthetic records, a simulated trash backend, test-owned processes and local Git remotes only.
+The [maintainer guide](./docs/README.md) and [validation guide](./docs/validation.md) are in Chinese. They cover skill discovery, navigation, isolated unit tests and separate agent scenarios. Start with the [task map](./llms.txt) for repository work.
 
 ## License
 
