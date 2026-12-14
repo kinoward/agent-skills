@@ -4,7 +4,7 @@
 
 **Keep project docs current, split changes into commits and check what is safe to clean up.**
 
-[![Version](https://img.shields.io/badge/version-2.0.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.1)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v3.0.0)
 [![Active skills](https://img.shields.io/badge/active_skills-5-8A2BE2?style=flat-square)](#skill-catalog)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 

@@ -6,6 +6,22 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [3.0.0] - 2026-12-14
+
+### 移除
+
+- `8bd9f84` `chore(skills)!`: **破坏性变更。** 可独立安装的技能从 8 个整合为 5 个。`maintain-llms-txt`、`maintain-todo-md` 和 `maintain-release-version` 的职责现由 `reconcile-project-docs` 承担。已有安装不会自动迁移。请按[迁移指南](./docs/migration.md)更新提示、脚本路径和参数，再移除旧副本。
+
+### 新增
+
+- `c9a8dc3` `feat(docs)`: 默认根据当前会话核对项目文档。明确要求重构时，才重新组织导航、保留历史依据，并为新会话接手准备阅读路径。
+- `9856197` `feat(docs)`: 从项目入口检查文档可达性，核对本地链接和标题锚点，定位需要复查的知识地图。
+- `2aac1bf` `feat(docs)`: 支持单独整理项目待办，沿用已有任务结构，检查状态标记与截止日期，未验收事项保持开放。
+- `a266009` `feat(docs)`: 按提交逐次推算版本，对照发布历史核验中英文更新日志。破坏性变更须明确目标版本，版本准备不再自动发起提交。
+- `392fd28` `feat(docs)`: 文档维护时按指定范围比对 Git 基线。无法安全检查仓库、索引或工作区文件时停止相关检查。
+
+[仓库维护指南](./docs/README.md)串联了[完整开发工作流](./README.zh-CN.md#完整开发工作流)、[知识地图](./llms.txt)和[验证步骤](./docs/validation.md)。
+
 ## [2.0.1] - 2026-12-13
 
 ### 安全修复
@@ -93,6 +109,7 @@
 
 - `mise-guide` skill：指导 agent 使用 mise 管理开发工具版本、环境变量和项目任务
 
+[3.0.0]: https://github.com/kinoward/agent-skills/compare/v2.0.1...v3.0.0
 [2.0.1]: https://github.com/kinoward/agent-skills/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1

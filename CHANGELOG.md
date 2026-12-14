@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-14
+
+### Removed
+
+- `8bd9f84` `chore(skills)!`: **Breaking.** The catalog now has five installable skills. Replace `maintain-llms-txt`, `maintain-todo-md` and `maintain-release-version` with `reconcile-project-docs`. Existing installations do not migrate automatically. Follow the [migration guide](./docs/migration.md) to update prompts, script paths and arguments before removing old copies.
+
+### Added
+
+- `c9a8dc3` `feat(docs)`: Reconcile the current session with project documentation by default. Explicitly request a restructure to reorganize navigation, preserve historical evidence and prepare a handoff to a new agent.
+- `9856197` `feat(docs)`: Trace reachable pages from project entry points, check local links and heading anchors, and identify which knowledge maps need attention.
+- `2aac1bf` `feat(docs)`: Maintain project tasks independently. Preserve local task layouts, check status markers and deadlines, and keep unverified work open.
+- `a266009` `feat(docs)`: Preview version increments commit by commit and check bilingual changelogs against release history. Breaking changes require an explicit target. Version preparation no longer initiates a commit.
+- `392fd28` `feat(docs)`: Compare scoped Git baselines during documentation work and stop when the repository, index or working files cannot be inspected safely.
+
+The [maintainer guide](./docs/README.md) connects the [development workflow](./README.md#complete-development-workflow), [task map](./llms.txt) and [verification steps](./docs/validation.md).
+
 ## [2.0.1] - 2026-12-13
 
 ### Security
@@ -93,6 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - `mise-guide` skill: teaches agents how to use mise for dev tool versions, environment variables, and project tasks
 
+[3.0.0]: https://github.com/kinoward/agent-skills/compare/v2.0.1...v3.0.0
 [2.0.1]: https://github.com/kinoward/agent-skills/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/kinoward/agent-skills/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/kinoward/agent-skills/compare/v1.3.0...v1.3.1

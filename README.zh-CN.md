@@ -4,7 +4,7 @@
 
 **让编程 Agent 维护项目文档、拆分提交，并在收尾前核实哪些资源可以清理。**
 
-[![版本](https://img.shields.io/badge/version-2.0.1-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v2.0.1)
+[![版本](https://img.shields.io/badge/version-3.0.0-blue?style=flat-square)](https://github.com/kinoward/agent-skills/releases/tag/v3.0.0)
 [![维护中的技能](https://img.shields.io/badge/active_skills-5-8A2BE2?style=flat-square)](#技能目录)
 [![许可证 MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
